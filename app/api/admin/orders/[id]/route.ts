@@ -12,7 +12,20 @@ import {
 import type { OrderStatus } from "@/app/lib/dataStore";
 import { canChangeOrderStatus } from "@/app/data/storeTypes";
 import { emailForStatusChange, sendOrderStatusEmail } from "@/app/lib/orderEmails";
+import { syncGstDocuments } from "@/app/lib/gst";
 import { notifyBackInStock } from "@/app/lib/stockAlerts";
+
+/**
+ * GST invoice when it ships, credit note when it comes back. A problem
+ * here never blocks the order: Admin → GST catches up when it is opened.
+ */
+async function updateGstDocuments(orderId: string): Promise<void> {
+  try {
+    await syncGstDocuments(orderId);
+  } catch (error) {
+    console.error(`[GST] Could not issue the documents of order ${orderId}.`, error);
+  }
+}
 
 /**
  * PATCH /api/admin/orders/:id
@@ -87,6 +100,8 @@ export async function PATCH(
       );
     }
 
+    await updateGstDocuments(id);
+
     after(async () => {
       await notifyBackInStock(result.restockedProductIds);
       await sendOrderStatusEmail(result.order, "cancelled");
@@ -104,6 +119,8 @@ export async function PATCH(
     }
     throw error;
   }
+
+  await updateGstDocuments(id);
 
   const updated = orders.find((order) => order.id === id);
   const kind = updated ? emailForStatusChange(before, updated) : null;

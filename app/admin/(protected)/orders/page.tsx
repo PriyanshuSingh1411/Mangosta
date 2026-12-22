@@ -1,9 +1,11 @@
 "use client";
 
+import GstDocumentLinks from "@/app/components/GstDocumentLinks";
 import { useEffect, useMemo, useState } from "react";
 import type { Order, OrderStatus } from "@/app/lib/dataStore";
 import { formatPrice } from "@/app/data/productTypes";
 import { canChangeOrderStatus } from "@/app/data/storeTypes";
+import { orderWhatsAppLink } from "@/app/lib/orderWhatsApp";
 
 const STATUS_OPTIONS: OrderStatus[] = [
   "pending",
@@ -253,6 +255,10 @@ export default function AdminOrdersPage() {
                 Number(order.discount) || 0;
 
               const showShipmentForm = shipmentFor === order.id;
+
+              const whatsAppLink = isExpanded
+                ? orderWhatsAppLink(order, window.location.origin)
+                : "";
 
               return (
                 <div
@@ -532,6 +538,33 @@ export default function AdminOrdersPage() {
                             }
                           )}
                         </div>
+                      </div>
+
+                      <div className="mt-5 max-w-xs">
+                        <GstDocumentLinks orderId={order.id} status={order.status} />
+                      </div>
+
+                      {/* WHATSAPP UPDATE */}
+                      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-5">
+                        {whatsAppLink ? (
+                          <>
+                            <a
+                              href={whatsAppLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="border border-line-strong px-4 py-2.5 text-xs tracking-[0.12em] text-bone transition-colors hover:border-bone"
+                            >
+                              SEND WHATSAPP UPDATE
+                            </a>
+                            <span className="text-xs text-stone">
+                              Opens the chat with the &ldquo;{STATUS_LABEL[order.status]}&rdquo; message ready. Press send in WhatsApp.
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-xs text-stone">
+                            WhatsApp update isn&rsquo;t available: this order has no valid mobile number.
+                          </span>
+                        )}
                       </div>
 
                       {rowError?.id === order.id && (

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/app/lib/adminAuth";
 import { ReturnRequestError, updateReturnRequest } from "@/app/lib/returns";
+import { syncGstDocuments } from "@/app/lib/gst";
 import { notifyBackInStock } from "@/app/lib/stockAlerts";
 import type { ReturnRequestStatus } from "@/app/data/storeTypes";
 
@@ -26,6 +27,14 @@ export async function PATCH(
       adminNote: typeof body?.adminNote === "string" ? body.adminNote : undefined,
       restock: Boolean(body?.restock),
     });
+
+    // Refunded → GST credit note. Never blocks the refund: Admin → GST
+    // catches up when it is opened.
+    if (request.status === "completed" && request.type === "return") {
+      await syncGstDocuments(request.orderId).catch((error) =>
+        console.error(`[GST] Could not issue the credit note of return ${request.id}.`, error)
+      );
+    }
 
     const alerts = await notifyBackInStock(restockedProductIds).catch(() => null);
 

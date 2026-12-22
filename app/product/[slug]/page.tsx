@@ -7,11 +7,13 @@ import ProductCard from "@/app/components/ProductCard";
 import EngagementTracker from "@/app/components/EngagementTracker";
 import ProductDetail from "./ProductDetail";
 import { getAllProducts, getProductBySlug } from "@/app/data/products";
-import { getCompleteTheLook, getProductSalePrice } from "@/app/data/productTypes";
+import { getCompleteTheLook, getCountryOfOrigin, getLineImage, getProductSalePrice } from "@/app/data/productTypes";
 import { getPublishedReviews } from "@/app/lib/reviews";
 import { summarizeReviews } from "@/app/data/storeTypes";
 import { getStoreConfig } from "@/app/lib/storeConfig";
 import { jsonLdString } from "@/app/lib/jsonLd";
+import { sharePreviewImage } from "@/app/lib/imageLoader";
+import { getSiteUrl } from "@/app/lib/siteUrl";
 
 // Products can be added/edited/deleted via the admin panel at any time, so:
 // - generateStaticParams seeds the known slugs at build time for speed, but
@@ -36,13 +38,25 @@ export async function generateMetadata({
   const product = await getProductBySlug(slug);
   if (!product) return {};
 
+  // Link previews show the product's own photo (the logo when it has none).
+  const photo = getLineImage(product, product.colors[0]?.name);
+  const previewImage = photo
+    ? { ...sharePreviewImage(photo), alt: product.name }
+    : { url: "/icon-512.png", width: 512, height: 512, alt: product.name };
+
   return {
     title: product.name,
     description: product.description,
     openGraph: {
       title: `${product.name} — MANGOSTA`,
       description: product.description,
-      images: [{ url: "/icon-512.png", width: 512, height: 512, alt: product.name }],
+      images: [previewImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} — MANGOSTA`,
+      description: product.description,
+      images: [previewImage],
     },
   };
 }
@@ -69,12 +83,20 @@ export default async function ProductPage({
   );
   const returnsPolicy = await getStoreConfig("returnsPolicy");
 
+  // Google needs full addresses for the photos.
+  const colourPhoto = getLineImage(product, product.colors[0]?.name);
+  const photos = [...new Set([colourPhoto, ...product.images])]
+    .filter(Boolean)
+    .map((image) => new URL(image, getSiteUrl()).toString());
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.description,
+    ...(photos.length > 0 ? { image: photos } : {}),
     brand: { "@type": "Brand", name: "MANGOSTA" },
+    countryOfOrigin: getCountryOfOrigin(product),
     offers: {
       "@type": "Offer",
       price: getProductSalePrice(product),

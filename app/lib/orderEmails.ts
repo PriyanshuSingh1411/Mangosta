@@ -11,6 +11,7 @@ import { getSiteUrl } from "@/app/lib/db";
 import { getStoreConfig } from "@/app/lib/storeConfig";
 import { formatPrice } from "@/app/data/productTypes";
 import { SUPPORT_WHATSAPP_DISPLAY } from "@/app/data/storeTypes";
+import { REFUND_TIME_TEXT } from "@/app/data/refundDetails";
 import type { Order } from "@/app/lib/dataStore";
 
 /*
@@ -199,7 +200,7 @@ export async function sendOrderStatusEmail(order: Order, kind: OrderEmailKind): 
   const byCustomer = order.cancelledBy === "customer";
   const refundLine =
     order.paymentStatus === "paid"
-      ? "\nYour payment will be refunded to your original payment method within 5–7 working days."
+      ? `\nYour payment will be refunded to your original payment method within ${REFUND_TIME_TEXT}.`
       : order.paymentMethod === "cod"
         ? "\nNothing was charged, as this was a cash on delivery order."
         : "";

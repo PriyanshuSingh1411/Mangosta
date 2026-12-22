@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/app/lib/auth/session";
 import { getOrdersForCustomer } from "@/app/lib/dataStore";
+import { getCustomerReferralSummary, getReferralSettings } from "@/app/lib/dataStore";
+import { formatRupees } from "@/app/data/referralTypes";
 import { getProducts } from "@/app/lib/dataStore";
 import { getReviewedProductIds } from "@/app/lib/reviews";
 import { getWishlistItems, updateWishlistInventorySnapshot } from "@/app/lib/wishlist";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export type Notification = {
   id: string;
-  type: "wishlist" | "order" | "review" | "support";
+  type: "wishlist" | "order" | "review" | "support" | "referral";
   title: string;
   body: string;
   href: string;
@@ -135,6 +137,44 @@ export async function GET() {
         priority: "normal",
       });
     }
+  }
+
+  // Refer & Earn: rewards earned recently and friends who just used the code.
+  try {
+    const [referral, referralSettings] = await Promise.all([
+      getCustomerReferralSummary(user.id),
+      getReferralSettings(),
+    ]);
+    const now = Date.now();
+    const DAY = 86_400_000;
+
+    for (const reward of referral.rewards) {
+      if (reward.status !== "active" || now - new Date(reward.createdAt).getTime() > 30 * DAY) continue;
+      notifications.push({
+        id: `referral-reward-${reward.code}`,
+        type: "referral",
+        title: `You earned ${formatRupees(reward.amount)} for referring ${reward.friendName}`,
+        body: `Use code ${reward.code} on your next order.`,
+        href: "/refer",
+        createdAt: reward.createdAt,
+        priority: "high",
+      });
+    }
+
+    for (const item of referral.referrals) {
+      if (item.status !== "pending" || now - new Date(item.createdAt).getTime() > 14 * DAY) continue;
+      notifications.push({
+        id: `referral-pending-${item.id}`,
+        type: "referral",
+        title: `${item.friendName} used your referral code`,
+        body: `You'll get ${formatRupees(referralSettings.referrerReward)} once their order is delivered and the return window ends.`,
+        href: "/refer",
+        createdAt: item.createdAt,
+        priority: "normal",
+      });
+    }
+  } catch (error) {
+    console.error("GET /api/notifications: referral notifications failed:", error);
   }
 
   notifications.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

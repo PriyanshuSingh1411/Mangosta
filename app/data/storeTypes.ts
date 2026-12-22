@@ -2,6 +2,7 @@
 // pincode check, returns, reviews, email automations). No server imports,
 // so these are safe to use from both client and server code.
 
+import type { RefundTo } from "./refundDetails";
 import type { ProductCategory } from "./productTypes";
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
@@ -203,11 +204,26 @@ export function formatDeliveryRange(
 // RETURNS & EXCHANGES
 // ============================================================
 
+/**
+ * Who pays to send items back.
+ *   free    MANGOSTA collects every return for free
+ *   fault   free only when the item is damaged, defective or wrong; for
+ *           other reasons the customer sends it back at their own cost
+ */
+export type ReturnShipping = "free" | "fault";
+
+export const RETURN_SHIPPING_TEXT: Record<ReturnShipping, string> = {
+  free: "Returning an item is free: we pay for its pickup. If our courier can’t collect from your PIN code, we’ll arrange another way with you.",
+  fault:
+    "If an item is damaged, defective or not what you ordered, sending it back is free. For any other reason, you pay the cost of sending it back to us.",
+};
+
 export interface ReturnsPolicy {
   enabled: boolean;
   windowDays: number;
   allowReturns: boolean;
   allowExchanges: boolean;
+  returnShipping: ReturnShipping;
   reasons: string[];
   policyText: string;
 }
@@ -217,6 +233,7 @@ export const DEFAULT_RETURNS_POLICY: ReturnsPolicy = {
   windowDays: 7,
   allowReturns: true,
   allowExchanges: true,
+  returnShipping: "free",
   reasons: [
     "Size too small",
     "Size too large",
@@ -304,6 +321,11 @@ export interface ReturnRequest {
   refundedAmount?: number;
   /** Returns only: the refund breakdown as it was when marked refunded. */
   refundSnapshot?: ReturnRefund;
+  /**
+   * Returns of cash-on-delivery orders: where to send the refund. Mostly
+   * hidden for the customer, and stored that way once the request is closed.
+   */
+  refundTo?: RefundTo;
   createdAt: string;
   updatedAt: string;
 }

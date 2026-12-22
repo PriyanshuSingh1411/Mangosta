@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { RETURN_STATUS_LABELS } from "@/app/data/storeTypes";
+import { RETURN_SHIPPING_TEXT, RETURN_STATUS_LABELS } from "@/app/data/storeTypes";
 import { formatPrice } from "@/app/data/productTypes";
 import type {
   ReturnRequest,
@@ -231,6 +231,36 @@ function ReturnCard({
             </p>
           </div>
         )}
+        {!isExchange && request.status !== "rejected" && (
+          <div className="mb-3 border border-line-strong px-3 py-3 text-xs">
+            <p className="label-technical mb-2">SEND REFUND TO</p>
+            {request.refundTo ? (
+              <p className="select-text font-mono text-sm leading-relaxed text-bone [overflow-wrap:anywhere]">
+                {request.refundTo.method === "upi" ? (
+                  <>UPI: {request.refundTo.upiId}</>
+                ) : (
+                  <>
+                    {request.refundTo.accountName}
+                    <br />
+                    A/C: {request.refundTo.accountNumber}
+                    <br />
+                    IFSC: {request.refundTo.ifsc}
+                  </>
+                )}
+              </p>
+            ) : (
+              <p className="leading-relaxed text-stone">
+                Original payment method if the order was paid online. For a cash on delivery order requested before
+                refund details were collected, ask the customer for their UPI ID.
+              </p>
+            )}
+            {request.refundTo && request.status !== "completed" && (
+              <p className="mt-2 text-[11px] leading-relaxed text-stone-dark">
+                Pay the refund first, then mark it refunded: the full details are hidden for good after that.
+              </p>
+            )}
+          </div>
+        )}
         <p className="text-xs text-stone">
           Reason: <span className="text-bone-dim">{request.reason}</span>
         </p>
@@ -358,6 +388,21 @@ function PolicySettings() {
             Exchanges (size / colour)
           </label>
         </div>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs text-stone">Who pays to send items back?</span>
+          <select
+            value={value.returnShipping}
+            onChange={(e) => update({ returnShipping: e.target.value === "fault" ? "fault" : "free" })}
+            className={adminInputClass}
+          >
+            <option value="free">MANGOSTA: free pickup for every return</option>
+            <option value="fault">MANGOSTA only for damaged / wrong items, otherwise the customer</option>
+          </select>
+          <span className="text-[11px] leading-relaxed text-stone">
+            Customers see: {RETURN_SHIPPING_TEXT[value.returnShipping]}
+          </span>
+        </label>
 
         <label className="flex flex-col gap-1.5">
           <span className="text-xs text-stone">Reasons customers can pick (one per line)</span>

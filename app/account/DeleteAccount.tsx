@@ -149,6 +149,10 @@ export default function DeleteAccount({ email }: { email: string }) {
               wishlist, back-in-stock alerts, newsletter subscription and support messages. You&apos;ll be
               signed out on every device.
             </p>
+            <p className="text-bone-dim">
+              <span className="text-bone">Referral rewards:</span> any Refer &amp; Earn rewards you haven&apos;t
+              used, or that are still on their way, will be lost. Use them before you delete your account.
+            </p>
             <p>
               <span className="text-bone">Kept:</span> records of your past orders and returns, which the law
               requires us to keep. They no longer belong to an account (if you sign up again with the same

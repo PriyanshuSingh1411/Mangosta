@@ -19,6 +19,7 @@ import {
 } from "@/app/lib/auth/otp";
 import { sendEmailOtp, sendNoAccountEmail } from "@/app/lib/auth/mail";
 import { getSiteUrl } from "@/app/lib/db";
+import { findReferralCode, getReferralSettings } from "@/app/lib/dataStore";
 import { randomBytes } from "crypto";
 import {
   consumeRateLimits,
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
     const firstName = String(body?.firstName ?? "").trim();
     const lastName = String(body?.lastName ?? "").trim();
     const mobile = normalizeMobile(body?.mobile);
+    const typedReferralCode = purpose === "signup" ? String(body?.referralCode ?? "").trim() : "";
 
     if (!isValidEmail(email)) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
@@ -103,6 +105,29 @@ export async function POST(req: NextRequest) {
 
     if (!ipRate.allowed) {
       return tooManyRequests(ipRate.retryAfterSeconds);
+    }
+
+    // Refer & Earn: a friend's code typed on the sign-up form (optional).
+    // Checked before the email goes out, so a typo can be fixed right away.
+    let referralCode = "";
+    if (typedReferralCode) {
+      const [referral, settings] = await Promise.all([
+        findReferralCode(typedReferralCode),
+        getReferralSettings(),
+      ]);
+      if (!settings.enabled) {
+        return NextResponse.json(
+          { error: "Referral codes are paused right now. Remove the code to continue." },
+          { status: 400 }
+        );
+      }
+      if (!referral || referral.blocked) {
+        return NextResponse.json(
+          { error: "This referral code isn't valid. Check it, or remove it to continue." },
+          { status: 400 }
+        );
+      }
+      referralCode = referral.code;
     }
 
     const client = await clientPromise;
@@ -181,6 +206,7 @@ export async function POST(req: NextRequest) {
       firstName: purpose === "signup" ? firstName : "",
       lastName: purpose === "signup" ? lastName : "",
       mobile: purpose === "signup" ? mobile : "",
+      ...(referralCode ? { referralCode } : {}),
       ...(noAccount ? { noAccount: true } : {}),
       createdAt: now,
       expiresAt,

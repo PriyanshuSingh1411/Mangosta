@@ -18,6 +18,7 @@ import OrderTracking from "./OrderTracking";
 import OrderReturns from "./OrderReturns";
 import OrderReviews from "./OrderReviews";
 import OrderActions from "./OrderActions";
+import GstDocumentLinks from "@/app/components/GstDocumentLinks";
 
 type OrderLine = {
   lineId: string;
@@ -505,6 +506,11 @@ useEffect(() => {
                       >
                         DOWNLOAD ORDER SUMMARY
                       </button>
+
+                      <GstDocumentLinks
+                        orderId={order.id}
+                        status={`${order.status} ${returnRequests.map((request) => request.status).join()}`}
+                      />
 
                       <Link
                         href="/orders"

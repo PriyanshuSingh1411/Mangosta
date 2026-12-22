@@ -4,7 +4,7 @@ import Navigation from "@/app/components/Navigation";
 import Footer from "@/app/components/Footer";
 
 /** Date shown as "Last updated" on the Privacy Policy and Terms. */
-export const POLICIES_LAST_UPDATED = "9 October 2026";
+export const POLICIES_LAST_UPDATED = "22 December 2026";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 

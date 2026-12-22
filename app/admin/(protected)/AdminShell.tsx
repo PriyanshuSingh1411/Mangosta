@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { label: "Products", href: "/admin/products" },
   { label: "Orders", href: "/admin/orders" },
   { label: "Returns", href: "/admin/returns" },
+  { label: "GST", href: "/admin/gst" },
   { label: "Reviews", href: "/admin/reviews" },
   { label: "Support", href: "/admin/support" },
   { label: "Questions", href: "/admin/questions" },
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { label: "Reminders", href: "/admin/reminders" },
   { label: "Checkout", href: "/admin/checkout" },
   { label: "Coupons", href: "/admin/coupons" },
+  { label: "Referrals", href: "/admin/referrals" },
 ];
 
 const USER_NAV_ITEMS = [

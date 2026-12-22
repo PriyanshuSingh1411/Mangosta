@@ -1,3 +1,4 @@
+import { cleanGstFields } from "@/app/data/productTypes";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/app/lib/adminAuth";
 import {
@@ -93,6 +94,8 @@ export async function POST(req: NextRequest) {
     images: Array.isArray(body.images) ? body.images.filter(Boolean) : [],
     dropLabel: body.dropLabel || undefined,
     isNew: Boolean(body.isNew),
+    countryOfOrigin: String(body.countryOfOrigin ?? "").trim().slice(0, 60) || undefined,
+    ...cleanGstFields(body),
     inventory,
     variantStock,
     colorImages: sanitizeColorImages(body.colorImages, colors),
@@ -100,7 +103,7 @@ export async function POST(req: NextRequest) {
   };
 
   // MongoDB would store undefined optional fields as null — drop them.
-  for (const key of ["variantStock", "colorImages", "completeTheLook", "compareAtPrice", "discountPercent", "dropLabel"] as const) {
+  for (const key of ["variantStock", "colorImages", "completeTheLook", "compareAtPrice", "discountPercent", "dropLabel", "countryOfOrigin", "hsnCode", "gstRate"] as const) {
     if (product[key] === undefined) delete product[key];
   }
 

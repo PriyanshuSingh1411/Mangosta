@@ -8,6 +8,12 @@ import { ORDERS_PATH, getDb, isDuplicateKeyError, isMigrated, markMigrated, omit
 import { InsufficientInventoryError, atomicDecrementInventory, buildInventoryRequests, restockLines, restoreInventory, toUnavailable } from "./inventory";
 import type { InventoryRequest, UnavailableProduct } from "./inventory";
 import { couponCustomerOf, normalizeCouponCode, redeemCoupon, releaseCoupon } from "./coupons";
+import {
+  ensureReferralIndexes,
+  onReferralOrderCancelled,
+  onReferralOrderDelivered,
+  recordReferralOrder,
+} from "./referrals";
 import type { CouponDocument } from "./coupons";
 
 // Orders: types, placing orders (stock + coupon + unpaid-order limit in one
@@ -985,6 +991,11 @@ async function placeOrderOnce(
 
   const limitTarget = orderLimitTarget(order);
 
+  // Refer & Earn collections must exist before a transaction writes to them.
+  if (order.couponCode) {
+    await ensureReferralIndexes();
+  }
+
   /* ---------------- Replica set / Atlas: real transaction ---------------- */
 
   if (await supportsTransactions()) {
@@ -1037,6 +1048,12 @@ async function placeOrderOnce(
         }
 
         created = await createOrder(order, session);
+
+        // Refer & Earn: a friend's referral (or a used reward) is
+        // recorded in the same transaction as the order.
+        if (created.couponCode) {
+          await recordReferralOrder(created, session);
+        }
       });
 
       if (!created) {
@@ -1101,7 +1118,20 @@ async function placeOrderOnce(
       );
     }
 
-    return await createOrder(order);
+    const created = await createOrder(order);
+
+    if (created.couponCode) {
+      try {
+        await recordReferralOrder(created);
+      } catch (referralError) {
+        console.error(
+          `[REFERRAL] Order ${created.id} was placed but its referral could not be recorded.`,
+          referralError
+        );
+      }
+    }
+
+    return created;
   } catch (error) {
     if (redeemedCouponId) {
       await releaseCoupon(redeemedCouponId);
@@ -1174,6 +1204,8 @@ export async function cancelProcessingOrder(
   if (order.couponCode) {
     await releaseCouponByCode(order.couponCode);
   }
+
+  await onReferralOrderCancelled(order);
 
   return { order, restockedProductIds };
 }
@@ -1254,6 +1286,8 @@ export async function cancelReturnedOrder(
   if (order.couponCode) {
     await releaseCouponByCode(order.couponCode);
   }
+
+  await onReferralOrderCancelled(order);
 
   return { order, restockedProductIds };
 }
@@ -1354,6 +1388,14 @@ export async function updateOrderStatus(
 
   if (result.modifiedCount !== 1) {
     throw new OrderStatusError("This order was just changed. Refresh the page and try again.");
+  }
+
+  // Refer & Earn: delivery starts the return window before the reward.
+  if (status === "delivered") {
+    await onReferralOrderDelivered(
+      id,
+      String($set.deliveredAt ?? existing.deliveredAt ?? now)
+    );
   }
 
   return getOrders();

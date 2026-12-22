@@ -390,3 +390,463 @@ html { scroll-behavior: smooth; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ============================================================
+   REFER & EARN — ticket printer (app/refer)
+   Everything is sized from --m (the printer's width), so the whole
+   scene scales as one piece on phones and desktops.
+   ============================================================ */
+
+.refer-scene {
+  --m: min(64vw, 260px);
+  --ticket-w: calc(var(--m) * 0.74);
+  position: relative;
+  width: 100%;
+  height: calc(var(--m) * 1.5);
+  margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+  .refer-scene {
+    --m: 280px;
+  }
+}
+
+.refer-glow {
+  background:
+    radial-gradient(48% 38% at 50% 50%, rgba(196, 255, 97, 0.16), transparent 70%),
+    radial-gradient(80% 60% at 50% 55%, rgba(196, 255, 97, 0.05), transparent 75%);
+}
+
+html.light-theme .refer-glow {
+  background:
+    radial-gradient(48% 38% at 50% 50%, rgba(120, 170, 30, 0.18), transparent 70%),
+    radial-gradient(80% 60% at 50% 55%, rgba(120, 170, 30, 0.06), transparent 75%);
+}
+
+/* ---- printer --------------------------------------------------- */
+
+.refer-machine {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.08);
+  z-index: 1;
+  width: var(--m);
+  height: calc(var(--m) * 1.32);
+  margin-left: calc(var(--m) * -0.5);
+  border-radius: calc(var(--m) * 0.085);
+  background:
+    radial-gradient(120% 70% at 30% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, #fbfaf7 0%, #f1eee7 62%, #e4e0d6 100%);
+  box-shadow:
+    0 calc(var(--m) * 0.09) calc(var(--m) * 0.2) rgba(0, 0, 0, 0.45),
+    0 0 calc(var(--m) * 0.25) rgba(196, 255, 97, 0.12),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.07),
+    inset 0 3px 0 rgba(255, 255, 255, 0.95);
+  transform-origin: 50% 20%;
+  transition:
+    transform 0.9s var(--ease-editorial),
+    opacity 0.7s var(--ease-soft);
+}
+
+.refer-machine.is-shaking {
+  animation: referShake 0.18s linear infinite;
+}
+
+@keyframes referShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-0.6px); }
+  75% { transform: translateX(0.6px); }
+}
+
+.refer-scene[data-phase="settle"] .refer-machine,
+.refer-scene[data-phase="done"] .refer-machine {
+  transform: translateY(calc(var(--m) * -0.1)) scale(0.46);
+  opacity: 0;
+}
+
+.refer-led {
+  position: absolute;
+  left: calc(var(--m) * 0.085);
+  top: calc(var(--m) * 0.085);
+  width: calc(var(--m) * 0.04);
+  height: calc(var(--m) * 0.04);
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #efffd0, #c4ff61 45%, #7fb52a 100%);
+  box-shadow: 0 0 calc(var(--m) * 0.03) rgba(196, 255, 97, 0.9);
+}
+
+.refer-led.is-blinking {
+  animation: referBlink 0.32s steps(2, jump-none) infinite;
+}
+
+.refer-led.is-off {
+  background: radial-gradient(circle at 35% 35%, #d8d4ca, #8c8880);
+  box-shadow: none;
+}
+
+@keyframes referBlink {
+  50% { opacity: 0.35; }
+}
+
+.refer-emboss {
+  position: absolute;
+  right: calc(var(--m) * 0.085);
+  top: calc(var(--m) * 0.06);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--m) * 0.055);
+  line-height: 0.95;
+  text-align: left;
+  letter-spacing: -0.01em;
+  color: rgba(0, 0, 0, 0.07);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.refer-slot {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.37);
+  z-index: 4;
+  width: calc(var(--m) * 0.82);
+  height: calc(var(--m) * 0.024);
+  margin-left: calc(var(--m) * -0.41);
+  border-radius: 0 0 calc(var(--m) * 0.03) calc(var(--m) * 0.03);
+  background: linear-gradient(180deg, #2b2a26, #0a0a0a);
+  box-shadow: 0 2px 2px rgba(255, 255, 255, 0.8);
+  transition: opacity 0.6s var(--ease-soft);
+}
+
+.refer-scene[data-phase="settle"] .refer-slot,
+.refer-scene[data-phase="done"] .refer-slot {
+  opacity: 0;
+}
+
+/* the white paper end waiting in the slot */
+.refer-stub {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.385);
+  width: calc(var(--m) * 0.74);
+  height: calc(var(--m) * 0.085);
+  margin-left: calc(var(--m) * -0.37);
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.12));
+  transition: opacity 0.15s linear;
+}
+
+.refer-scene:not([data-phase="idle"]):not([data-phase="loading"]) .refer-stub {
+  opacity: 0;
+}
+
+/* ---- the big button --------------------------------------------- */
+
+.refer-button-ring {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.6);
+  width: calc(var(--m) * 0.56);
+  height: calc(var(--m) * 0.56);
+  margin-left: calc(var(--m) * -0.28);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e9e6de, #fbfaf7);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Only the ring text, not the hand icon inside the button. */
+.refer-button-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.refer-button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--m) * 0.44);
+  height: calc(var(--m) * 0.44);
+  margin: calc(var(--m) * -0.22) 0 0 calc(var(--m) * -0.22);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 28%, #e2ffb0 0%, #c4ff61 42%, #9fd63a 82%, #7fb52a 100%);
+  box-shadow:
+    0 calc(var(--m) * 0.025) calc(var(--m) * 0.05) rgba(70, 100, 10, 0.45),
+    inset 0 -6px 10px rgba(60, 90, 0, 0.25),
+    inset 0 4px 6px rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--ease-soft),
+    box-shadow 0.16s var(--ease-soft),
+    filter 0.2s linear;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.refer-button::before,
+.refer-button::after {
+  content: "";
+  position: absolute;
+  background: rgba(10, 10, 10, 0.07);
+}
+
+.refer-button::before {
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 1px;
+}
+
+.refer-button::after {
+  top: 14%;
+  bottom: 14%;
+  left: 50%;
+  width: 1px;
+}
+
+.refer-button:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.refer-button:active:not(:disabled),
+.refer-button.is-pressed {
+  transform: scale(0.93);
+  box-shadow:
+    0 2px 6px rgba(70, 100, 10, 0.4),
+    inset 0 6px 12px rgba(60, 90, 0, 0.35),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.4);
+}
+
+.refer-button:disabled {
+  cursor: default;
+}
+
+.refer-button.is-paused {
+  background: radial-gradient(circle at 50% 28%, #f5f2ec 0%, #d8d4ca 60%, #b8b2a6 100%);
+  box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.12), inset 0 4px 6px rgba(255, 255, 255, 0.6);
+}
+
+.refer-tap-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56%;
+  height: 56%;
+  margin: -28% 0 0 -27%;
+  color: #ffffff;
+  filter: drop-shadow(0 1px 1px rgba(60, 90, 0, 0.5));
+  animation: referTap 1.6s var(--ease-soft) infinite;
+  transform-origin: 50% 50%;
+}
+
+.refer-tap-ripple {
+  position: absolute;
+  /* the fingertip */
+  left: 48%;
+  top: 35%;
+  width: 18%;
+  height: 18%;
+  margin: -9% 0 0 -9%;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  animation: referRipple 1.6s var(--ease-soft) infinite;
+}
+
+@keyframes referTap {
+  0%, 100% { transform: scale(1); }
+  35%, 55% { transform: scale(0.86); }
+}
+
+@keyframes referRipple {
+  0%, 30% { transform: scale(0.4); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.refer-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--m) * 1.18);
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--m) * 0.058);
+  letter-spacing: 0.08em;
+  color: #4d6f18;
+}
+
+/* ---- ticket ------------------------------------------------------ */
+
+/* Starts at the slot. Clipped above the slot while it prints. */
+.refer-ticket-layer {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.08 + var(--m) * 0.382);
+  z-index: 3;
+  width: var(--ticket-w);
+  margin-left: calc(var(--ticket-w) * -0.5);
+  clip-path: inset(0 -100vw -100vh -100vw);
+  pointer-events: none;
+}
+
+.refer-scene[data-phase="settle"] .refer-ticket-layer,
+.refer-scene[data-phase="done"] .refer-ticket-layer {
+  clip-path: none;
+  pointer-events: auto;
+}
+
+.refer-ticket {
+  position: relative;
+  transform: translateY(-102%);
+  will-change: transform;
+}
+
+.refer-scene[data-phase="printing"] .refer-ticket {
+  animation: referPrint 1.8s linear forwards;
+}
+
+.refer-scene[data-phase="grab"] .refer-ticket {
+  transform: translateY(0);
+}
+
+.refer-scene[data-phase="pull"] .refer-ticket {
+  transform: translateY(calc(var(--m) * 0.075)) rotate(-1.5deg);
+  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.refer-scene[data-phase="settle"] .refer-ticket,
+.refer-scene[data-phase="done"] .refer-ticket {
+  transform: translateY(calc(var(--m) * -0.205)) rotate(-5deg) scale(1.17);
+  transition: transform 0.95s var(--ease-editorial);
+}
+
+.refer-scene[data-entrance="instant"] .refer-ticket {
+  transition: none;
+}
+
+@keyframes referPrint {
+  0% { transform: translateY(-102%); animation-timing-function: ease-out; }
+  16% { transform: translateY(-84%); }
+  22% { transform: translateY(-84%); animation-timing-function: ease-out; }
+  40% { transform: translateY(-58%); }
+  46% { transform: translateY(-58%); animation-timing-function: ease-out; }
+  64% { transform: translateY(-32%); }
+  70% { transform: translateY(-32%); animation-timing-function: ease-out; }
+  90% { transform: translateY(-5%); }
+  100% { transform: translateY(0); }
+}
+
+.refer-ticket-face {
+  filter: blur(calc(var(--m) * 0.018)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+  transition: filter 0.7s var(--ease-soft);
+}
+
+.refer-scene[data-phase="pull"] .refer-ticket-face {
+  filter: blur(calc(var(--m) * 0.008)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.4));
+}
+
+.refer-scene[data-phase="settle"] .refer-ticket-face,
+.refer-scene[data-phase="done"] .refer-ticket-face {
+  filter: blur(0) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 28px rgba(196, 255, 97, 0.18));
+}
+
+.refer-scene[data-blocked="true"] .refer-ticket-face {
+  filter: grayscale(1) opacity(0.55);
+}
+
+/* ---- hand -------------------------------------------------------- */
+
+.refer-hand {
+  /* The image is the hand + sleeve: its column 106 (of 1125) sits on the
+     ticket's right edge and the thumb covers 17% of the ticket's width. */
+  position: absolute;
+  left: 83%;
+  top: 43.2%;
+  width: 180.4%;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateX(32%);
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.02),
+    opacity 0.3s linear;
+}
+
+.refer-scene[data-phase="grab"] .refer-hand,
+.refer-scene[data-phase="pull"] .refer-hand,
+.refer-scene[data-phase="settle"] .refer-hand,
+.refer-scene[data-phase="done"] .refer-hand {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.refer-scene[data-entrance="instant"] .refer-hand {
+  transition: none;
+}
+
+/* ---- entrance for a returning customer --------------------------- */
+
+.refer-scene[data-entrance="instant"] .refer-ticket-layer {
+  animation: referFadeUp 0.7s var(--ease-editorial) both;
+}
+
+@keyframes referFadeUp {
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* ---- share button ------------------------------------------------ */
+
+.refer-share {
+  background: linear-gradient(180deg, #e2ffb0 0%, #c4ff61 46%, #a6dc40 100%);
+  color: #0a0a0a;
+  box-shadow:
+    0 12px 32px rgba(196, 255, 97, 0.28),
+    0 0 0 1px rgba(10, 10, 10, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -4px 0 rgba(60, 90, 0, 0.2);
+  transition:
+    transform 0.2s var(--ease-soft),
+    box-shadow 0.2s var(--ease-soft);
+}
+
+.refer-share:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 16px 40px rgba(196, 255, 97, 0.38),
+    0 0 0 1px rgba(10, 10, 10, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -4px 0 rgba(60, 90, 0, 0.2);
+}
+
+.refer-share:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.refer-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.6s var(--ease-soft),
+    transform 0.7s var(--ease-editorial);
+  pointer-events: none;
+}
+
+.refer-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refer-tap-icon,
+  .refer-tap-ripple,
+  .refer-led.is-blinking,
+  .refer-machine.is-shaking {
+    animation: none;
+  }
+}

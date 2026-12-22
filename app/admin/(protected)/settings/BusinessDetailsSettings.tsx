@@ -19,7 +19,7 @@ const BUSINESS_FIELDS: Field[] = [
   { key: "email", label: "Customer-care email", type: "email", placeholder: "mangostateam@gmail.com" },
   { key: "phone", label: "Customer-care phone", type: "tel", placeholder: "+91 …" },
   { key: "supportHours", label: "Customer-care hours", placeholder: "e.g. Mon–Sat, 10 am – 6 pm" },
-  { key: "gstin", label: "GSTIN (optional)" },
+  { key: "gstin", label: "GSTIN", hint: "15 characters, if you are registered. GST invoices are set up in Admin → GST." },
 ];
 
 const GRIEVANCE_FIELDS: Field[] = [
@@ -70,6 +70,7 @@ export default function BusinessDetailsSettings() {
     !value.address && "address",
     !value.phone && "customer-care phone",
     !value.grievanceOfficerName && "grievance officer",
+    !value.jurisdictionCity && "city for disputes",
   ].filter(Boolean) as string[];
 
   return (

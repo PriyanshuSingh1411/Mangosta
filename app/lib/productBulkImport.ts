@@ -1,3 +1,4 @@
+import { cleanGstFields } from "@/app/data/productTypes";
 import type { Product, ProductColor, ProductCategory } from "@/app/data/productTypes";
 import {
   variantKey,
@@ -777,6 +778,15 @@ export async function importProductsFromRows(
       )
     );
 
+    const countryOfOrigin = text(
+      getValue(row, "countryOfOrigin", "country", "origin")
+    ).slice(0, 60);
+
+    const gst = cleanGstFields({
+      hsnCode: getValue(row, "hsnCode", "hsn"),
+      gstRate: getValue(row, "gstRate", "gst"),
+    });
+
     const product: Product = {
       id: productId,
       slug,
@@ -817,6 +827,9 @@ export async function importProductsFromRows(
           "new"
         )
       ),
+      ...(countryOfOrigin ? { countryOfOrigin } : {}),
+      ...(gst.hsnCode ? { hsnCode: gst.hsnCode } : {}),
+      ...(gst.gstRate !== undefined ? { gstRate: gst.gstRate } : {}),
       inventory,
       variantStock,
       colorImages,

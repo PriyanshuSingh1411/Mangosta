@@ -34,6 +34,12 @@ export interface Product {
   images: string[]; // ordered gallery, index 0 = primary
   dropLabel?: string; // e.g. "DROP 01"
   isNew?: boolean;
+  /** Where it was made. Empty = DEFAULT_COUNTRY_OF_ORIGIN. */
+  countryOfOrigin?: string;
+  /** GST: HSN code (4, 6 or 8 digits). Empty = the category's code in Admin → GST. */
+  hsnCode?: string;
+  /** GST %. Empty = the clothing rule (5% / 18% by price). */
+  gstRate?: number;
   /**
    * Total stock. When `variantStock` is used this is always the sum of
    * every size/colour cell (kept in step by the server).
@@ -51,6 +57,23 @@ export interface Product {
   colorImages?: Record<string, string[]>;
   /** Up to 4 product ids shown as "Complete the look". */
   completeTheLook?: string[];
+}
+
+/** All MANGOSTA products are made in India unless a product says otherwise. */
+export const DEFAULT_COUNTRY_OF_ORIGIN = "India";
+
+/** Checked HSN code / GST rate from the product form or an import. */
+export function cleanGstFields(source: { hsnCode?: unknown; gstRate?: unknown }): Pick<Product, "hsnCode" | "gstRate"> {
+  const hsnCode = String(source.hsnCode ?? "").trim();
+  const rate = String(source.gstRate ?? "").replace("%", "").trim();
+  return {
+    hsnCode: /^(\d{4}|\d{6}|\d{8})$/.test(hsnCode) ? hsnCode : undefined,
+    gstRate: ["0", "5", "18"].includes(rate) ? Number(rate) : undefined,
+  };
+}
+
+export function getCountryOfOrigin(product: Pick<Product, "countryOfOrigin">): string {
+  return product.countryOfOrigin?.trim() || DEFAULT_COUNTRY_OF_ORIGIN;
 }
 
 // ============================================================

@@ -2,6 +2,8 @@ import "server-only";
 
 import { getStoreDb } from "@/app/lib/db";
 import type { ProductCategory } from "@/app/data/productTypes";
+import { DEFAULT_GST_CONFIG } from "@/app/data/gst";
+import type { GstConfig } from "@/app/data/gst";
 import {
   DEFAULT_BUSINESS_DETAILS,
   DEFAULT_DELIVERY,
@@ -29,7 +31,8 @@ export type StoreConfigKey =
   | "delivery"
   | "returnsPolicy"
   | "emailAutomation"
-  | "businessDetails";
+  | "businessDetails"
+  | "gst";
 
 type StoreConfigMap = {
   sizeGuide: SizeGuideConfig;
@@ -37,6 +40,7 @@ type StoreConfigMap = {
   returnsPolicy: ReturnsPolicy;
   emailAutomation: EmailAutomationConfig;
   businessDetails: BusinessDetails;
+  gst: GstConfig;
 };
 
 export const STORE_CONFIG_KEYS: StoreConfigKey[] = [
@@ -45,6 +49,7 @@ export const STORE_CONFIG_KEYS: StoreConfigKey[] = [
   "returnsPolicy",
   "emailAutomation",
   "businessDetails",
+  "gst",
 ];
 
 // ------------------------------------------------------------------
@@ -165,6 +170,7 @@ export function normalizeReturnsPolicy(value: unknown): ReturnsPolicy {
     windowDays: int(source.windowDays, DEFAULT_RETURNS_POLICY.windowDays, 1, 90),
     allowReturns: bool(source.allowReturns, DEFAULT_RETURNS_POLICY.allowReturns),
     allowExchanges: bool(source.allowExchanges, DEFAULT_RETURNS_POLICY.allowExchanges),
+    returnShipping: source.returnShipping === "fault" ? "fault" : DEFAULT_RETURNS_POLICY.returnShipping,
     reasons: reasons.length > 0 ? reasons : DEFAULT_RETURNS_POLICY.reasons,
     policyText: text(source.policyText, DEFAULT_RETURNS_POLICY.policyText, 1500),
   };
@@ -205,12 +211,30 @@ export function normalizeBusinessDetails(value: unknown): BusinessDetails {
     email: email(source.email, d.email) || d.email,
     phone: line(source.phone, d.phone, 40),
     supportHours: line(source.supportHours, d.supportHours, 100),
-    gstin: line(source.gstin, d.gstin, 20).toUpperCase(),
+    gstin: line(source.gstin, d.gstin, 20).toUpperCase().replace(/\s+/g, ""),
     grievanceOfficerName: line(source.grievanceOfficerName, d.grievanceOfficerName, 100),
     grievanceOfficerDesignation: line(source.grievanceOfficerDesignation, d.grievanceOfficerDesignation, 100),
     grievanceOfficerEmail: email(source.grievanceOfficerEmail, d.grievanceOfficerEmail),
     grievanceOfficerPhone: line(source.grievanceOfficerPhone, d.grievanceOfficerPhone, 40),
     jurisdictionCity: line(source.jurisdictionCity, d.jurisdictionCity, 60),
+  };
+}
+
+export function normalizeGst(value: unknown): GstConfig {
+  const source = isRecord(value) ? value : {};
+  const d = DEFAULT_GST_CONFIG;
+  const codes = isRecord(source.hsnByCategory) ? source.hsnByCategory : {};
+  const hsnByCategory = { ...d.hsnByCategory };
+  for (const category of PRODUCT_CATEGORIES) {
+    const code = text(codes[category], "", 8).trim();
+    if (/^(\d{4}|\d{6}|\d{8})$/.test(code)) hsnByCategory[category] = code;
+  }
+
+  return {
+    enabled: bool(source.enabled, d.enabled),
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(String(source.startDate ?? "")) ? String(source.startDate) : "",
+    invoicePrefix: text(source.invoicePrefix, "", 20).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || d.invoicePrefix,
+    hsnByCategory,
   };
 }
 
@@ -220,6 +244,7 @@ const NORMALIZERS: { [K in StoreConfigKey]: (value: unknown) => StoreConfigMap[K
   returnsPolicy: normalizeReturnsPolicy,
   emailAutomation: normalizeEmailAutomation,
   businessDetails: normalizeBusinessDetails,
+  gst: normalizeGst,
 };
 
 export function isStoreConfigKey(value: unknown): value is StoreConfigKey {

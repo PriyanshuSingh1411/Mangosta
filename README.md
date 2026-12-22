@@ -24,6 +24,11 @@ Tailwind CSS, and Vercel**.
 -   Wishlist sharing
 -   Checkout and payment flow
 -   Coupon support
+-   Refer & Earn: printable referral ticket (animated), share link /
+    image, friend's first-order discount, reward coupons for the referrer
+    (the hand holding the ticket, public/images/refer-hand.png, is a
+    render of the open-source "generic-hand" model from
+    @webxr-input-profiles/assets, MIT License, Copyright (c) 2019 Amazon)
 -   Delivery PIN-code availability and ETA checks
 -   Order history and order detail pages
 -   Order cancellation while an order is still processing
@@ -59,6 +64,7 @@ Available sections include:
 -   Orders
 -   Checkout configuration
 -   Coupons
+-   Referrals (Refer & Earn settings, approvals, referrers, rewards)
 -   Delivery rules
 -   Email configuration
 -   Reminders
@@ -475,12 +481,14 @@ The application currently contains API routes for:
 -   Admin products
 -   Admin orders
 -   Admin coupons
+-   Refer & Earn (customer, admin, share links, daily reward cron)
 -   Admin reviews
 -   Admin returns
 -   Admin settings
 -   Admin uploads
 -   Admin user engagement
 -   Abandoned-bag cron jobs
+-   Referral reward cron job (/api/cron/referrals, uses CRON_SECRET)
 
 API routes are implemented inside:
 

@@ -1,10 +1,32 @@
  "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import Image from "next/image";
 import { useSiteStore } from "@/app/store/useSiteStore";
 import { useIsDarkMode } from "@/app/lib/useTheme";
+import { noBrowserSubscription } from "@/app/lib/useBrowserValue";
+
+// The intro plays once per visit (until the tab is closed).
+const INTRO_KEY = "mangosta-intro-played";
+let introPlayed = false;
+
+function hasIntroPlayed(): boolean {
+  try {
+    return introPlayed || window.sessionStorage.getItem(INTRO_KEY) === "1";
+  } catch {
+    return introPlayed;
+  }
+}
+
+function rememberIntroPlayed(): void {
+  introPlayed = true;
+  try {
+    window.sessionStorage.setItem(INTRO_KEY, "1");
+  } catch {
+    // Storage blocked: remembered until the page is reloaded.
+  }
+}
 
 export default function LoadingScreen() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -15,16 +37,21 @@ export default function LoadingScreen() {
   const darkMode = useIsDarkMode();
   const setLoaded = useSiteStore((s) => s.setLoaded);
   const prefersReducedMotion = useSiteStore((s) => s.prefersReducedMotion);
-
+  const alreadyPlayed = useSyncExternalStore(noBrowserSubscription, hasIntroPlayed, () => false);
 
   useEffect(() => {
+    if (alreadyPlayed) {
+      setLoaded();
+      return;
+    }
+
     const counterObj = { value: 0 };
     const tl = gsap.timeline({
       defaults: { ease: "power2.inOut" },
       onComplete: () => {
+        rememberIntroPlayed();
         setLoaded();
-        // allow the reveal transition to play before unmounting
-        gsap.delayedCall(prefersReducedMotion ? 0.05 : 0.9, () => setIsDone(true));
+        setIsDone(true);
       },
     });
 
@@ -38,12 +65,12 @@ export default function LoadingScreen() {
     }
 
     tl.set(logoRef.current, { opacity: 0, y: 14 })
-      .to(logoRef.current, { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" })
+      .to(logoRef.current, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" })
       .to(
         counterObj,
         {
           value: 100,
-          duration: 2.1,
+          duration: 0.5,
           ease: "power1.inOut",
           onUpdate: () => {
             if (counterRef.current) {
@@ -51,18 +78,17 @@ export default function LoadingScreen() {
             }
           },
         },
-        "-=0.5"
+        "-=0.2"
       )
-      .to(lineRef.current, { scaleX: 1, duration: 2.1, ease: "power1.inOut" }, "<")
-      .to(logoRef.current, { scale: 1.06, duration: 0.45, ease: "power2.out" }, ">-0.1")
-      .to(containerRef.current, { yPercent: -100, duration: 1.0, ease: "power4.inOut" }, ">-0.05");
+      .to(lineRef.current, { scaleX: 1, duration: 0.5, ease: "power1.inOut" }, "<")
+      .to(containerRef.current, { yPercent: -100, duration: 0.45, ease: "power4.inOut" });
 
     return () => {
       tl.kill();
     };
-  }, [setLoaded, prefersReducedMotion]);
+  }, [setLoaded, prefersReducedMotion, alreadyPlayed]);
 
-  if (isDone) return null;
+  if (isDone || alreadyPlayed) return null;
 
   return (
     <div

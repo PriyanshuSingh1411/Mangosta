@@ -1,3 +1,4 @@
+import { cleanGstFields } from "@/app/data/productTypes";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthenticated } from "@/app/lib/adminAuth";
 import {
@@ -198,6 +199,15 @@ export async function PUT(
     images: Array.isArray(body.images) ? body.images.filter(Boolean) : existingProduct.images,
     dropLabel: body.dropLabel || undefined,
     isNew: Boolean(body.isNew),
+    countryOfOrigin:
+      body.countryOfOrigin === undefined
+        ? existingProduct.countryOfOrigin
+        : String(body.countryOfOrigin ?? "").trim().slice(0, 60) || undefined,
+    // Not sent at all (an older page still open) → keep what is saved.
+    ...cleanGstFields({
+      hsnCode: body.hsnCode === undefined ? existingProduct.hsnCode : body.hsnCode,
+      gstRate: body.gstRate === undefined ? existingProduct.gstRate : body.gstRate,
+    }),
     colorImages:
       body.colorImages === undefined
         ? existingProduct.colorImages

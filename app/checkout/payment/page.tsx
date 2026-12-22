@@ -1,5 +1,6 @@
 "use client";
 
+import TaxNote from "@/app/components/TaxNote";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useIsClient } from "@/app/lib/useBrowserValue";
@@ -85,6 +86,10 @@ export default function PaymentPage() {
 
   const [placedOrderId, setPlacedOrderId] =
     useState<string | null>(null);
+
+  // Shown on the confirmation: how the customer pays and what they owe.
+  const [placedMessage, setPlacedMessage] =
+    useState("");
 
   const [failedLines, setFailedLines] =
     useState<Set<string>>(new Set());
@@ -237,6 +242,18 @@ export default function PaymentPage() {
 
 setPlacedOrderId(orderId);
 
+      const amount = formatPrice(
+        Number(data?.order?.total ?? checkoutData.total)
+      );
+
+      setPlacedMessage(
+        data?.paymentStatus === "paid"
+          ? `Your payment of ${amount} was successful and your order has been placed.`
+          : paymentMethod === "cod"
+            ? `Your order has been placed. Please pay ${amount} in cash on delivery.`
+            : `Your order has been placed. Your payment of ${amount} is still pending.`
+      );
+
 // The purchase event is recorded by the server when the order is created
 // (POST /api/checkout), so it is never lost or counted twice.
 
@@ -314,7 +331,7 @@ clearCartAfterOrder();
             </h1>
 
             <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-stone">
-              Your payment was successful and your order has been placed.
+              {placedMessage}
               {placedOrderId && (
                 <>
                   <br />
@@ -652,6 +669,8 @@ clearCartAfterOrder();
                       checkoutData.total
                     )}`}
               </button>
+
+              <TaxNote className="mt-3 text-center" />
 
               <p className="mt-3 text-center text-[11px] leading-relaxed text-stone">
                 By placing your order, you agree to our{" "}

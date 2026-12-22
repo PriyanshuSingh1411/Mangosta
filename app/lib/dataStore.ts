@@ -121,3 +121,32 @@ export type {
   RailSettings,
   SiteSettings,
 } from "./store/settings";
+export {
+  ensureReferralIndexes,
+  getReferralSettings,
+  saveReferralSettings,
+  getReferralCodeForUser,
+  getOrCreateReferralCode,
+  findReferralCode,
+  getReferralOffersForCustomer,
+  getCustomerReferralSummary,
+  getAdminReferralOverview,
+  runAdminReferralAction,
+  processDueReferrals,
+  attachReferrerToNewUser,
+  eraseReferralData,
+  rewardDisplayStatus,
+  ReferralActionError,
+} from "./store/referrals";
+export type {
+  ReferralCode,
+  Referral,
+  ReferralReward,
+  ReferralRewardStatus,
+  ReferralCouponOffer,
+  CustomerReferralSummary,
+  AdminReferralOverview,
+  AdminReferralRow,
+  AdminReferrerRow,
+  AdminReferralAction,
+} from "./store/referrals";

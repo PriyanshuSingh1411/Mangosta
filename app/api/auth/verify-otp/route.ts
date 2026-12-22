@@ -14,6 +14,8 @@ import {
   type OtpPurpose,
 } from "@/app/lib/auth/otp";
 import { createSession } from "@/app/lib/auth/session";
+import { attachReferrerToNewUser } from "@/app/lib/dataStore";
+import { REFERRAL_LINK_COOKIE } from "@/app/data/referralTypes";
 import {
   consumeRateLimits,
   describeWait,
@@ -195,6 +197,14 @@ export async function POST(req: NextRequest) {
       });
 
       user = await db.collection("users").findOne({ _id: result.insertedId });
+
+      // Refer & Earn: the code typed on the sign-up form, otherwise the one
+      // from a friend's share link opened in this browser.
+      const friendCode =
+        String(verification.referralCode || "") || req.cookies.get(REFERRAL_LINK_COOKIE)?.value;
+      if (user?.id && friendCode) {
+        await attachReferrerToNewUser({ id: String(user.id), email }, friendCode);
+      }
     } else {
       // Sign in - or "sign up" with an email that already has an account:
       // the code proved they own the email, so they are simply signed in.

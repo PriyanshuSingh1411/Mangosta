@@ -307,6 +307,7 @@ export default function AccountPage() {
     ["MY ORDERS", "/orders"],
     ["WISHLIST", "/wishlist"],
     ["MY REVIEWS", "/account/reviews"],
+    ["REFER & EARN", "/refer"],
     ["NOTIFICATIONS", "/notifications"],
     ["HELP & SUPPORT", "/support"],
   ] as const;
@@ -358,6 +359,21 @@ export default function AccountPage() {
               </div>
             ))}
           </div>
+
+          <Link
+            href="/refer"
+            className="refer-glow group mt-8 flex flex-wrap items-center justify-between gap-4 border border-mango/30 bg-charcoal px-6 py-5 transition-colors hover:border-mango"
+          >
+            <div className="min-w-0">
+              <p className="label-technical text-mango">REFER &amp; EARN</p>
+              <p className="mt-2 font-display text-lg font-extrabold text-bone sm:text-xl">
+                Print your ticket. Share it. Earn on every friend who shops.
+              </p>
+            </div>
+            <span className="shrink-0 bg-mango px-5 py-3 text-[10px] font-semibold tracking-[0.16em] text-void transition-transform group-hover:translate-x-0.5">
+              OPEN →
+            </span>
+          </Link>
 
           <section className="mt-10 border border-line bg-charcoal p-6 sm:p-8">
             <div className="flex items-center justify-between gap-4">

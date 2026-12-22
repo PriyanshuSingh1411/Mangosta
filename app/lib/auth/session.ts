@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
+import type { Db } from "mongodb";
 import clientPromise from "@/app/lib/mongodb";
 import { hashSessionToken } from "./otp";
 
@@ -17,6 +18,31 @@ export interface AuthUser {
   lastLoginAt: string;
 }
 
+let indexesReady: Promise<void> | null = null;
+
+/**
+ * Sessions are looked up on every signed-in request; expired ones are
+ * deleted by the database. Created once per server; sign-in still works
+ * if it fails.
+ */
+function ensureSessionIndexes(db: Db): Promise<void> {
+  indexesReady ??= Promise.all([
+    db.collection("sessions").createIndex({ tokenHash: 1 }),
+    db.collection("sessions").createIndex({ userId: 1 }),
+    db.collection("sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("users").createIndex({ id: 1 }),
+  ])
+    .then(() => undefined)
+    .catch((error) => {
+      indexesReady = null;
+      console.warn(
+        "[sessions] Could not create the session indexes.",
+        error instanceof Error ? error.message : error
+      );
+    });
+  return indexesReady;
+}
+
 export async function createSession(userId: string) {
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = hashSessionToken(rawToken);
@@ -26,6 +52,7 @@ export async function createSession(userId: string) {
   const client = await clientPromise;
   const db = client.db("mangosta");
 
+  await ensureSessionIndexes(db);
   await db.collection("sessions").insertOne({
     tokenHash,
     userId,

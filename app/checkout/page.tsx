@@ -1,5 +1,6 @@
 "use client";
 
+import TaxNote from "@/app/components/TaxNote";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -110,6 +111,10 @@ type CheckoutCoupon = {
   maxDiscount: number;
   startsAt?: string;
   expiresAt?: string;
+  /** Refer & Earn: "Referral gift from Ravi" / "Referral reward". */
+  label?: string;
+  /** Refer & Earn: the friend's gift, applied automatically once. */
+  autoApply?: boolean;
 };
 
 type AppliedCoupon = CheckoutCoupon & {
@@ -166,6 +171,11 @@ export default function CheckoutPage() {
 
   const [couponsLoading, setCouponsLoading] =
     useState(true);
+
+  // Refer & Earn: the friend's referral gift was auto-applied (or the
+  // customer chose something else), so it is never applied again.
+  const [referralGiftHandled, setReferralGiftHandled] =
+    useState(false);
 
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
@@ -602,6 +612,15 @@ export default function CheckoutPage() {
 
                 expiresAt:
                   coupon.expiresAt || "",
+
+                label:
+                  typeof coupon.label ===
+                  "string"
+                    ? coupon.label
+                    : "",
+
+                autoApply:
+                  coupon.autoApply === true,
               })
             )
           );
@@ -729,6 +748,15 @@ export default function CheckoutPage() {
               .isProgressReward
           ),
 
+        label:
+          availableCoupons.find(
+            (coupon) =>
+              coupon.code ===
+              String(data.coupon.code)
+                .trim()
+                .toUpperCase()
+          )?.label || "",
+
         discount,
       });
 void trackEngagement({
@@ -841,6 +869,65 @@ void trackEngagement({
 
   return 100;
 })();
+
+  /*
+   * --------------------------------------------------------------------------
+   * Refer & Earn: friend's gift
+   * --------------------------------------------------------------------------
+   */
+
+  // A customer who signed up through a friend's share link gets the gift
+  // applied automatically, once — unless an unlocked cart reward is worth
+  // more or they already picked a coupon. The server checks it again when
+  // the order is placed.
+  const referralGift = availableCoupons.find(
+    (coupon) => coupon.autoApply
+  );
+
+  if (
+    referralGift &&
+    !referralGiftHandled &&
+    !couponsLoading
+  ) {
+    const giftDiscount =
+      currentSubtotal >=
+      referralGift.minOrderValue
+        ? Math.min(
+            currentSubtotal,
+            referralGift.discountValue
+          )
+        : 0;
+
+    const rewardDiscount = unlockedReward
+      ? Math.min(
+          currentSubtotal,
+          Math.round(
+            currentSubtotal *
+              (unlockedReward.discountPercent /
+                100) *
+              100
+          ) / 100
+        )
+      : 0;
+
+    if (
+      appliedCoupon &&
+      !appliedCoupon.isProgressReward
+    ) {
+      setReferralGiftHandled(true);
+    } else if (
+      giftDiscount > 0 &&
+      giftDiscount >= rewardDiscount
+    ) {
+      setReferralGiftHandled(true);
+      setAppliedCoupon({
+        ...referralGift,
+        discount: giftDiscount,
+      });
+      setCouponCode(referralGift.code);
+      setCouponError(null);
+    }
+  }
 
   /*
    * --------------------------------------------------------------------------
@@ -1875,6 +1962,13 @@ void trackEngagement({
                         </p>
                       )}
 
+                      {!appliedCoupon.isProgressReward &&
+                        appliedCoupon.label && (
+                          <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-mango">
+                            {appliedCoupon.label}
+                          </p>
+                        )}
+
                       <p className="mt-1 text-xs text-mango">
                         {appliedCoupon.discountType ===
                         "percentage"
@@ -1991,6 +2085,12 @@ void trackEngagement({
                                           coupon.discountValue
                                         )} OFF`}
                                   </p>
+
+                                  {coupon.label && (
+                                    <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-mango">
+                                      {coupon.label}
+                                    </p>
+                                  )}
                                 </div>
 
                                 <button
@@ -2123,6 +2223,17 @@ void trackEngagement({
                     {formatPrice(total)}
                   </span>
                 </div>
+
+                <TaxNote
+                  lines={lines.map((line) => ({
+                    lineId: line.lineId,
+                    price: getProductSalePrice(line.product),
+                    quantity: line.quantity,
+                    gstRate: line.product.gstRate,
+                  }))}
+                  discount={discount}
+                  shipping={shipping}
+                />
               </div>
             </aside>
           </div>

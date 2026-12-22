@@ -17,6 +17,8 @@ import type { Order } from "@/app/lib/dataStore";
 import { getStoreConfig } from "@/app/lib/storeConfig";
 import { returnDaysLeft } from "@/app/data/storeTypes";
 import { calculateOrderRefunds } from "@/app/data/refunds";
+import { maskRefundTo, parseRefundTo } from "@/app/data/refundDetails";
+import type { RefundTo } from "@/app/data/refundDetails";
 import {
   getProductSizes,
   getVariantStock,
@@ -48,6 +50,10 @@ import type {
 // Refunds (returns only): worked out from what the customer actually paid
 // (app/data/refunds.ts) and added to each request when it is loaded; the
 // amount is saved as refundedAmount when the admin marks it refunded.
+//
+// Refund details (returns of cash-on-delivery orders): the UPI ID or bank
+// account is stored in full only while the request is open. Refunded or
+// rejected → only a masked version stays. Customers always see it masked.
 
 type ReturnDocument = ReturnRequest & { _id: string };
 
@@ -70,6 +76,10 @@ function strip(document: ReturnDocument): ReturnRequest {
 }
 
 export class ReturnRequestError extends Error {}
+
+function maskedForCustomer(request: ReturnRequest): ReturnRequest {
+  return request.refundTo ? { ...request, refundTo: maskRefundTo(request.refundTo) } : request;
+}
 
 /**
  * Adds `refund` to return requests (not exchanges, not rejected ones),
@@ -110,7 +120,7 @@ export async function getReturnsForEmail(email: string): Promise<ReturnRequest[]
     .find({ customerEmail: email.trim().toLowerCase() })
     .sort({ createdAt: -1 })
     .toArray();
-  return withRefunds(documents.map(strip));
+  return withRefunds(documents.map(strip).map(maskedForCustomer));
 }
 
 export async function getAllReturns(): Promise<ReturnRequest[]> {
@@ -151,6 +161,8 @@ export async function createReturnRequest(input: {
   type: ReturnRequestType;
   reason: string;
   note: string;
+  /** UPI ID / bank account from the form (needed for COD returns). */
+  refundTo?: unknown;
   items: { lineId: string; quantity: number; exchangeSize?: string; exchangeColor?: string }[];
 }): Promise<ReturnRequest> {
   const email = input.email.trim().toLowerCase();
@@ -183,6 +195,15 @@ export async function createReturnRequest(input: {
 
   const reason = input.reason.trim().slice(0, 120);
   if (!reason) throw new ReturnRequestError("Please choose a reason.");
+
+  // Cash on delivery: there is no payment to send back to, so we need to
+  // know where to pay. Online payments go back to the original method.
+  let refundTo: RefundTo | undefined;
+  if (input.type === "return" && order.paymentMethod === "cod") {
+    const parsed = parseRefundTo(input.refundTo);
+    if ("error" in parsed) throw new ReturnRequestError(parsed.error);
+    refundTo = parsed.refundTo;
+  }
 
   // Checking how many units are still returnable and saving the request
   // happen as one step per account (the same lock as placing orders and
@@ -323,6 +344,7 @@ export async function createReturnRequest(input: {
       status: "requested",
       adminNote: "",
       restocked: false,
+      ...(refundTo ? { refundTo } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -345,7 +367,7 @@ export async function createReturnRequest(input: {
     throw error;
   }
 
-  const [withRefund] = await withRefunds([strip(request)]);
+  const [withRefund] = await withRefunds([maskedForCustomer(strip(request))]);
   return withRefund;
 }
 
@@ -502,6 +524,11 @@ export async function updateReturnRequest(input: {
           $set.refundedAmount = withRefund.refund.total;
           $set.refundSnapshot = withRefund.refund;
         }
+      }
+
+      // Closed: the full UPI ID / account number isn't needed any more.
+      if ((to === "completed" || to === "rejected") && current.refundTo) {
+        $set.refundTo = maskRefundTo(current.refundTo);
       }
 
       if (giveBackReplacement) {

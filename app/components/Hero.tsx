@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { TouchEvent } from "react";
 import Link from "next/link";
+import { fullWidthSrcSet } from "@/app/lib/imageLoader";
 
 import type {
   HeroSettings,
@@ -516,11 +517,14 @@ export default function Hero({
             {mobileImage && mobileImage !== desktopImage ? (
               <source
                 media="(max-width: 767px)"
-                srcSet={mobileImage}
+                srcSet={fullWidthSrcSet(mobileImage) ?? mobileImage}
+                sizes="100vw"
               />
             ) : null}
 
             <img
+              sizes="100vw"
+              srcSet={fullWidthSrcSet(desktopImage)}
               src={desktopImage}
               alt={currentSlide.headlineLine1 || "MANGOSTA"}
               fetchPriority={currentIndex === 0 ? "high" : "auto"}

@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useProducts } from "@/app/lib/useProducts";
 import { formatPrice, getProductSizes, isVariantAvailable } from "@/app/data/productTypes";
+import { parseRefundTo, REFUND_TIME_TEXT } from "@/app/data/refundDetails";
+import type { RefundTo } from "@/app/data/refundDetails";
 import {
+  RETURN_SHIPPING_TEXT,
   RETURN_STATUS_LABELS,
   returnDaysLeft,
 } from "@/app/data/storeTypes";
@@ -18,6 +21,7 @@ type ReturnableOrder = {
   createdAt: string;
   status: string;
   deliveredAt?: string;
+  paymentMethod?: string;
   lines: {
     lineId: string;
     productId: string;
@@ -146,6 +150,15 @@ export default function OrderReturns({
                     )}
                   </p>
                 )}
+                {request.type === "return" && request.refundTo && request.status !== "rejected" && (
+                  <p className="mt-1 text-xs text-stone [overflow-wrap:anywhere]">
+                    {request.status === "completed" ? "Sent to" : "Will be sent to"}{" "}
+                    {request.refundTo.method === "upi"
+                      ? `UPI ${request.refundTo.upiId}`
+                      : `bank account ${request.refundTo.accountNumber}`}
+                    {request.status !== "completed" && ` within ${REFUND_TIME_TEXT} of us receiving the item`}
+                  </p>
+                )}
                 {request.adminNote && (
                   <p className="mt-3 border-t border-line pt-3 text-xs text-bone-dim">
                     <span className="text-stone">MANGOSTA:</span> {request.adminNote}
@@ -169,6 +182,7 @@ export default function OrderReturns({
         {canRequest && open && (
           <ReturnForm
             orderId={order.id}
+            cashOnDelivery={order.paymentMethod === "cod"}
             policy={policy}
             lines={returnable.map((line) => ({
               ...line,
@@ -185,6 +199,9 @@ export default function OrderReturns({
         {policy.policyText && (
           <p className="mt-5 text-[11px] leading-relaxed text-stone">{policy.policyText}</p>
         )}
+        {canRequest && (
+          <p className="mt-2 text-[11px] leading-relaxed text-stone">{RETURN_SHIPPING_TEXT[policy.returnShipping]}</p>
+        )}
       </div>
     </section>
   );
@@ -192,22 +209,28 @@ export default function OrderReturns({
 
 function ReturnForm({
   orderId,
+  cashOnDelivery,
   policy,
   lines,
   onCancel,
   onDone,
 }: {
   orderId: string;
+  /** COD orders: ask where to send the refund. */
+  cashOnDelivery: boolean;
   policy: ReturnsPolicy;
   lines: (ReturnableOrder["lines"][number] & { available: number })[];
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const { products } = useProducts();
+  const { products, isLoading } = useProducts();
   const [type, setType] = useState<ReturnRequestType>(policy.allowReturns ? "return" : "exchange");
   const [selection, setSelection] = useState<Selection>({});
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [refundMethod, setRefundMethod] = useState<RefundTo["method"]>("upi");
+  const [upiId, setUpiId] = useState("");
+  const [bank, setBank] = useState({ accountName: "", accountNumber: "", ifsc: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -219,6 +242,9 @@ function ReturnForm({
       return next;
     });
   };
+
+  const change = (lineId: string, values: Partial<Selection[string]>) =>
+    setSelection((current) => ({ ...current, [lineId]: { ...current[lineId], ...values } }));
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -239,7 +265,7 @@ function ReturnForm({
         return line && line.size === item.exchangeSize && line.color === item.exchangeColor;
       });
       if (unchanged) {
-        setError("For an exchange, choose a different size or colour.");
+        setError("Choose the new size or colour you want.");
         return;
       }
       const soldOut = items.find((item) => {
@@ -253,12 +279,22 @@ function ReturnForm({
       }
     }
 
+    let refundTo: RefundTo | undefined;
+    if (type === "return" && cashOnDelivery) {
+      const parsed = parseRefundTo(refundMethod === "upi" ? { method: "upi", upiId } : { method: "bank", ...bank });
+      if ("error" in parsed) {
+        setError(parsed.error);
+        return;
+      }
+      refundTo = parsed.refundTo;
+    }
+
     setSaving(true);
     try {
       const response = await fetch("/api/returns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, type, reason, note, items }),
+        body: JSON.stringify({ orderId, type, reason, note, refundTo, items }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error || "Couldn't send your request.");
@@ -300,6 +336,8 @@ function ReturnForm({
             const product = products.find((candidate) => candidate.id === line.productId);
             const sizes = product ? getProductSizes(product) : [line.size];
             const colors = product && product.colors.length > 0 ? product.colors.map((c) => c.name) : [line.color];
+            const sameAsBought =
+              chosen !== undefined && chosen.exchangeSize === line.size && chosen.exchangeColor === line.color;
 
             return (
               <li key={line.lineId} className="border border-line-strong p-3">
@@ -318,76 +356,78 @@ function ReturnForm({
                   </span>
                 </label>
 
-                {chosen && (
-                  <div className="mt-3 flex flex-wrap items-center gap-3 pl-7 text-xs text-stone">
-                    <label className="flex items-center gap-2">
-                      Qty
-                      <select
-                        value={chosen.quantity}
-                        onChange={(e) =>
-                          setSelection((current) => ({
-                            ...current,
-                            [line.lineId]: { ...chosen, quantity: Number(e.target.value) },
-                          }))
-                        }
-                        className={select}
-                      >
-                        {Array.from({ length: line.available }, (_, i) => i + 1).map((qty) => (
-                          <option key={qty} value={qty}>{qty}</option>
-                        ))}
-                      </select>
-                    </label>
+                {chosen && line.available > 1 && (
+                  <label className="mt-3 flex items-center gap-2 pl-7 text-xs text-stone">
+                    How many?
+                    <select
+                      value={chosen.quantity}
+                      onChange={(e) => change(line.lineId, { quantity: Number(e.target.value) })}
+                      className={select}
+                    >
+                      {Array.from({ length: line.available }, (_, i) => i + 1).map((qty) => (
+                        <option key={qty} value={qty}>{qty}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
-                    {type === "exchange" && (
-                      <>
+                {chosen && type === "exchange" && (
+                  <div className="mt-4 border-t border-line pl-7 pt-4">
+                    <p className="label-technical mb-3 !text-mango">EXCHANGE IT FOR</p>
+                    {sizes.length < 2 && colors.length < 2 ? (
+                      <p className="text-xs text-stone">
+                        {isLoading ? "Loading options…" : "This item has no other size or colour to exchange it for."}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-stone">
                         {colors.length > 1 && (
                           <label className="flex items-center gap-2">
                             Colour
                             <select
                               value={chosen.exchangeColor}
-                              onChange={(e) =>
-                                setSelection((current) => ({
-                                  ...current,
-                                  [line.lineId]: { ...chosen, exchangeColor: e.target.value },
-                                }))
-                              }
+                              onChange={(e) => change(line.lineId, { exchangeColor: e.target.value })}
                               className={select}
                             >
                               {colors.map((color) => (
-                                <option key={color} value={color}>{color}</option>
+                                <option key={color} value={color}>
+                                  {color}
+                                  {color === line.color ? " (same colour)" : ""}
+                                </option>
                               ))}
                             </select>
                           </label>
                         )}
-                        <label className="flex items-center gap-2">
-                          New size
-                          <select
-                            value={chosen.exchangeSize}
-                            onChange={(e) =>
-                              setSelection((current) => ({
-                                ...current,
-                                [line.lineId]: { ...chosen, exchangeSize: e.target.value },
-                              }))
-                            }
-                            className={select}
-                          >
-                            {sizes.map((size) => {
-                              const soldOut = product ? !isVariantAvailable(product, chosen.exchangeColor, size) : false;
-                              return (
-                                <option
-                                  key={size}
-                                  value={size}
-                                  // Sold-out sizes can't be picked (the one already shown stays selectable)
-                                  disabled={soldOut && size !== chosen.exchangeSize}
-                                >
-                                  {size}
-                                  {soldOut ? " (sold out)" : ""}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </label>
-                      </>
+                        {sizes.length > 1 && (
+                          <label className="flex items-center gap-2">
+                            Size
+                            <select
+                              // The size they already have isn't a choice in the same colour.
+                              value={sameAsBought ? "" : chosen.exchangeSize}
+                              onChange={(e) => change(line.lineId, { exchangeSize: e.target.value })}
+                              className={select}
+                            >
+                              <option value="" disabled>Choose new size</option>
+                              {sizes.map((size) => {
+                                const bought = size === line.size && chosen.exchangeColor === line.color;
+                                const soldOut = product
+                                  ? !isVariantAvailable(product, chosen.exchangeColor, size)
+                                  : false;
+                                return (
+                                  <option
+                                    key={size}
+                                    value={size}
+                                    // Sold-out sizes can't be picked (the one already shown stays selectable)
+                                    disabled={bought || (soldOut && size !== chosen.exchangeSize)}
+                                  >
+                                    {size}
+                                    {bought ? " (what you have)" : soldOut ? " (sold out)" : ""}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </label>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -406,6 +446,58 @@ function ReturnForm({
           ))}
         </select>
       </label>
+
+      {type === "return" &&
+        (cashOnDelivery ? (
+          <fieldset className="flex flex-col gap-4">
+            <legend className="label-technical mb-3">WHERE SHOULD WE SEND YOUR REFUND?</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-bone">
+              {(["upi", "bank"] as const).map((method) => (
+                <label key={method} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="refund-method"
+                    checked={refundMethod === method}
+                    onChange={() => setRefundMethod(method)}
+                    className="h-4 w-4 accent-[color:var(--color-mango)]"
+                  />
+                  {method === "upi" ? "UPI" : "Bank account"}
+                </label>
+              ))}
+            </div>
+            {refundMethod === "upi" ? (
+              <RefundInput label="UPI ID" value={upiId} onChange={setUpiId} placeholder="name@okaxis" />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <RefundInput
+                  label="ACCOUNT HOLDER'S NAME"
+                  value={bank.accountName}
+                  onChange={(accountName) => setBank({ ...bank, accountName })}
+                />
+                <RefundInput
+                  label="ACCOUNT NUMBER"
+                  value={bank.accountNumber}
+                  onChange={(accountNumber) => setBank({ ...bank, accountNumber })}
+                  numeric
+                />
+                <RefundInput
+                  label="IFSC CODE"
+                  value={bank.ifsc}
+                  onChange={(ifsc) => setBank({ ...bank, ifsc })}
+                  placeholder="HDFC0001234"
+                />
+              </div>
+            )}
+            <p className="text-[11px] leading-relaxed text-stone">
+              We&apos;ll pay your refund here within {REFUND_TIME_TEXT} of receiving the item. We never ask for your
+              UPI PIN, card number or OTP.
+            </p>
+          </fieldset>
+        ) : (
+          <p className="text-xs leading-relaxed text-stone">
+            Your refund goes back to your original payment method within {REFUND_TIME_TEXT} of us receiving the item.
+          </p>
+        ))}
 
       <label className="flex flex-col gap-1.5">
         <span className="label-technical">ANYTHING ELSE? (OPTIONAL)</span>
@@ -437,5 +529,36 @@ function ReturnForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function RefundInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  numeric = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  numeric?: boolean;
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="label-technical">{label}</span>
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        inputMode={numeric ? "numeric" : undefined}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={100}
+        className="w-full border border-line-strong bg-transparent px-3.5 py-2.5 text-sm text-bone focus:border-bone focus:outline-none"
+      />
+    </label>
   );
 }

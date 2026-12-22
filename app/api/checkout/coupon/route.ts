@@ -9,6 +9,9 @@ import {
   type CouponCustomer,
 } from "@/app/lib/dataStore";
 import { getCurrentUser } from "@/app/lib/auth/session";
+import { cookies } from "next/headers";
+import { getReferralOffersForCustomer } from "@/app/lib/dataStore";
+import { REFERRAL_LINK_COOKIE } from "@/app/data/referralTypes";
 
 /** The signed-in customer, for the per-customer coupon rules. */
 async function currentCouponCustomer(): Promise<CouponCustomer | null> {
@@ -112,9 +115,27 @@ export async function GET() {
         expiresAt: coupon.expiresAt,
       }));
 
+    // Refer & Earn: the friend's gift (signed up / opened a share link)
+    // first, then the customer's own reward coupons. Never blocks the
+    // regular coupon list.
+    let referralOffers: Awaited<ReturnType<typeof getReferralOffersForCustomer>> = [];
+    if (customer?.userId) {
+      const linkCode = (await cookies()).get(REFERRAL_LINK_COOKIE)?.value ?? "";
+      referralOffers = await getReferralOffersForCustomer(
+        { userId: customer.userId, email: customer.email },
+        linkCode
+      ).catch((error) => {
+        console.error("GET /api/checkout/coupon: referral offers failed:", error);
+        return [];
+      });
+    }
+    const adminCodes = new Set(activeCoupons.map((coupon) => coupon.code));
+    const gift = referralOffers.filter((offer) => offer.autoApply && !adminCodes.has(offer.code));
+    const rewards = referralOffers.filter((offer) => !offer.autoApply && !adminCodes.has(offer.code));
+
     return NextResponse.json(
       {
-        coupons: activeCoupons,
+        coupons: [...gift, ...activeCoupons, ...rewards],
       },
       {
         status: 200,

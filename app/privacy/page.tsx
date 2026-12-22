@@ -38,8 +38,10 @@ export default async function PrivacyPage() {
                 items={[
                   <><span className="text-bone">Your account:</span> name, email address and mobile number, and, only if you add them, your date of birth and gender.</>,
                   <><span className="text-bone">Your orders:</span> the name, phone number, email and delivery address you give at checkout, what you ordered, amounts, payment method, and the status of the order, cancellations, returns and exchanges.</>,
+                  <><span className="text-bone">Refund details:</span> if you return something bought with cash on delivery, the UPI ID or bank account (name, number and IFSC code) you want the refund sent to. We never ask for your UPI PIN, card number or an OTP for a refund.</>,
                   <><span className="text-bone">Things you save:</span> saved addresses, your size profile (such as height, weight and usual size), your wishlist and the contents of your bag.</>,
                   <><span className="text-bone">Things you share:</span> reviews and review photos, questions about products and messages to customer support.</>,
+                  <><span className="text-bone">Refer &amp; Earn:</span> your referral code, who invited you or whom you invited, the order placed with the code, and the rewards earned.</>,
                   <><span className="text-bone">Alerts and emails:</span> the email address you use for back-in-stock alerts or the newsletter.</>,
                   <><span className="text-bone">How you use the shop:</span> pages and products you view, searches, and items added to or removed from your bag. This is linked to your account when you’re signed in, and otherwise to a random browser id.</>,
                   <><span className="text-bone">Technical data:</span> your IP address and browser details, used to keep the site secure (for example to limit repeated sign-in attempts). IP addresses used for these limits are stored only in scrambled (hashed) form.</>,
@@ -59,6 +61,8 @@ export default async function PrivacyPage() {
               items={[
                 "To take, pack, deliver and track your orders, and to handle cancellations, returns, exchanges and refunds.",
                 "To create your account and sign you in with one-time codes sent to your email (there are no passwords).",
+                "To send you updates about your order on WhatsApp, using the mobile number you gave at checkout, and to reply if you message us there.",
+                "To run Refer & Earn: giving the discount and reward to the right people and preventing misuse.",
                 "To answer your questions and support requests.",
                 "To send emails about your orders and account. These are always sent, because they’re part of the service.",
                 "To send news and offers, only if you agreed (see “Emails” below).",
@@ -109,6 +113,9 @@ export default async function PrivacyPage() {
                 items={[
                   "Courier partners: your name, delivery address and phone number, to deliver your order or pick up a return.",
                   "Service providers that run the shop for us: website hosting, our database, image hosting (for product and review photos) and email delivery. They process data only on our instructions.",
+                  "WhatsApp (run by Meta): your mobile number and the message, when we send you an order update there or you chat with us. WhatsApp handles this under its own privacy policy.",
+                  "A PIN code lookup service (api.postalpincode.in): when you check delivery on a product page, your browser sends it the PIN code you typed to confirm that it exists. As with any website, it can also see your IP address. We don’t send it your name or address.",
+                  "Friends you refer, or who refer you: when you use a friend’s code, they see your first name and last initial (or a partly hidden email if we don’t have your name) and how the referral is going (for example order placed, delivered or cancelled). They don’t see what you bought. People who open your referral link see your first name.",
                   "A payment provider, if you pay online.",
                   "Government or law-enforcement authorities, when the law requires it.",
                 ]}
@@ -126,6 +133,7 @@ export default async function PrivacyPage() {
                 items={[
                   <><span className="font-mono text-xs text-bone">mangosta_session</span>: keeps you signed in (30 days, or until you sign out).</>,
                   <><span className="font-mono text-xs text-bone">mangosta_engagement_session</span>: a random id used for the shop statistics described above (30 days).</>,
+                  <><span className="font-mono text-xs text-bone">mangosta_ref</span>: set only if you open a friend’s referral link. It remembers their code so that you get your discount (30 days).</>,
                   "Browser storage on your device: your bag, recently viewed products, recent searches, the PIN code you last checked, notifications you’ve seen and display preferences such as light or dark mode. During checkout, your delivery details are kept in the browser tab until the order is placed or the tab is closed.",
                 ]}
               />
@@ -155,6 +163,8 @@ export default async function PrivacyPage() {
               items={[
                 "Your account and what’s saved in it: until you delete your account.",
                 "Orders, returns and exchanges: as long as tax and accounting laws require (generally around six years), even after an account is deleted.",
+                "Refund details (UPI ID or bank account): in full only until your return is refunded or rejected. After that we keep a mostly hidden version, with the account holder’s name and IFSC code for bank refunds, as a record of where the refund went.",
+                "Refer & Earn records: kept for our records, but your name and email are removed from them when you delete your account. Unused rewards are deleted.",
                 "Sign-in codes: 10 minutes.",
                 "Shop statistics: kept to see trends over time. If you delete your account, they’re no longer linked to you or to your orders.",
                 "Newsletter and back-in-stock alert sign-ups: until you delete your account. If you unsubscribe, we keep a note of your email address so that we don’t email you marketing again.",
@@ -170,7 +180,7 @@ export default async function PrivacyPage() {
               <LegalList
                 items={[
                   <><span className="text-bone">See and correct your data:</span> view and edit your profile, addresses and size profile on your <LegalLink href="/account">Account</LegalLink> page, or ask us for a summary of the data we hold.</>,
-                  <><span className="text-bone">Delete your account:</span> use “Delete account” at the bottom of your Account page. We’ll remove your account and saved details, and your reviews stay up as “Verified buyer”. Order and return records are kept (with the name, email and address on them) but no longer belong to an account. If you later sign up again with the same email, your past orders will show in the new account.</>,
+                  <><span className="text-bone">Delete your account:</span> use “Delete account” at the bottom of your Account page. We’ll remove your account, saved details and unused referral rewards, and your reviews stay up as “Verified buyer”. Order and return records are kept (with the name, email and address on them) but no longer belong to an account. If you later sign up again with the same email, your past orders will show in the new account.</>,
                   <><span className="text-bone">Withdraw consent:</span> unsubscribe from marketing at any time.</>,
                   <><span className="text-bone">Nominate someone:</span> to use these rights for you if you die or become unable to.</>,
                   <><span className="text-bone">Complain:</span> write to us (below). If you’re not satisfied with our answer, you can complain to the Data Protection Board of India.</>,

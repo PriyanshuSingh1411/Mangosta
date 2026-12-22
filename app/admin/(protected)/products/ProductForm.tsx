@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FIXED_GST_RATES } from "@/app/data/gst";
 import type {
   Product,
   ProductCategory,
@@ -9,7 +10,9 @@ import type {
 } from "@/app/data/productTypes";
 import {
   colorKey,
+  DEFAULT_COUNTRY_OF_ORIGIN,
   formatPrice,
+  getCountryOfOrigin,
   getProductSalePrice,
   getProductStrikethroughPrice,
   hasVariantStock,
@@ -100,6 +103,10 @@ type FormState = {
   images: string;
   dropLabel: string;
   isNew: boolean;
+  countryOfOrigin: string;
+  hsnCode: string;
+  /** "" = by price (clothing). */
+  gstRate: string;
   inventory: string;
   /** Stock is kept per size & colour (grid) instead of one number. */
   trackVariants: boolean;
@@ -126,6 +133,9 @@ function productToForm(product?: Product): FormState {
       images: "",
       dropLabel: "",
       isNew: false,
+      countryOfOrigin: DEFAULT_COUNTRY_OF_ORIGIN,
+      hsnCode: "",
+      gstRate: "",
       inventory: "0",
       trackVariants: true,
       variantStock: {},
@@ -161,6 +171,9 @@ function productToForm(product?: Product): FormState {
     images: product.images.join("\n"),
     dropLabel: product.dropLabel || "",
     isNew: Boolean(product.isNew),
+    countryOfOrigin: getCountryOfOrigin(product),
+    hsnCode: product.hsnCode ?? "",
+    gstRate: product.gstRate === undefined ? "" : String(product.gstRate),
     inventory: String(product.inventory),
     trackVariants: hasVariantStock(product),
     variantStock: Object.fromEntries(
@@ -553,6 +566,10 @@ export default function ProductForm({
         form.dropLabel.trim() || undefined,
 
       isNew: form.isNew,
+
+      countryOfOrigin: form.countryOfOrigin.trim(),
+      hsnCode: form.hsnCode,
+      gstRate: form.gstRate,
 
       inventory: form.trackVariants
         ? Object.values(variantStockPayload).reduce((sum, value) => sum + value, 0)
@@ -994,6 +1011,39 @@ export default function ProductForm({
             }
           />
         </Field>
+
+        <Field label="Country of origin (shown on the product page)">
+          <input
+            value={form.countryOfOrigin}
+            onChange={(e) => update("countryOfOrigin", e.target.value)}
+            maxLength={60}
+            className={inputClass}
+            placeholder={DEFAULT_COUNTRY_OF_ORIGIN}
+          />
+        </Field>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="HSN code (4, 6 or 8 digits)">
+            <input
+              value={form.hsnCode}
+              onChange={(e) => update("hsnCode", e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              pattern="(\d{4}|\d{6}|\d{8})"
+              title="4, 6 or 8 digits"
+              maxLength={8}
+              className={inputClass}
+              placeholder="Empty = category's code (Admin → GST)"
+            />
+          </Field>
+          <Field label="GST rate">
+            <select value={form.gstRate} onChange={(e) => update("gstRate", e.target.value)} className={inputClass}>
+              <option value="">Automatic (clothing: 5% / 18% by price)</option>
+              {FIXED_GST_RATES.map((rate) => (
+                <option key={rate} value={String(rate)}>Always {rate}%</option>
+              ))}
+            </select>
+          </Field>
+        </div>
       </fieldset>
 
       {/* =========================================================

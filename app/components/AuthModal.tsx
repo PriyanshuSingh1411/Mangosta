@@ -28,6 +28,7 @@ export default function AuthModal({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export default function AuthModal({
       setStep("email");
       setOtp("");
       setMobile("");
+      setReferralCode("");
       setError(null);
       setMessage(null);
       setCooldown(0);
@@ -108,6 +110,7 @@ export default function AuthModal({
           firstName,
           lastName,
           mobile,
+          referralCode,
         }),
       });
 
@@ -286,6 +289,20 @@ export default function AuthModal({
                     autoComplete="email"
                     className="border border-line-strong bg-transparent px-3.5 py-3 text-sm text-bone placeholder:text-stone-dark focus:border-bone focus:outline-none"
                   />
+
+                  {mode === "signup" && (
+                    <input
+                      value={referralCode}
+                      onChange={(event) => setReferralCode(event.target.value.toUpperCase())}
+                      placeholder="REFERRAL CODE (OPTIONAL)"
+                      aria-label="Referral code (optional)"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={32}
+                      className="border border-line-strong bg-transparent px-3.5 py-3 text-sm text-bone placeholder:text-stone-dark focus:border-bone focus:outline-none"
+                    />
+                  )}
 
                   <button
                     type="submit"

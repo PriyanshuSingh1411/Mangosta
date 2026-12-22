@@ -1,11 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import TaxNote from "@/app/components/TaxNote";
+import Image, { getImageProps } from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { Product, ProductColor } from "@/app/data/productTypes";
 import {
   formatPrice,
   getColorImages,
+  getCountryOfOrigin,
   getProductSalePrice,
   getProductSizes,
   getVariantStock,
@@ -16,6 +18,7 @@ import {
   MAX_PER_SIZE_PER_ORDER,
   stockLabel,
 } from "@/app/data/productTypes";
+import { RETURN_SHIPPING_TEXT } from "@/app/data/storeTypes";
 import type { ReviewSummary, ReturnsPolicy } from "@/app/data/storeTypes";
 import { maxAllowedForLine, useCartStore } from "@/app/store/useCartStore";
 import { useAuth } from "@/app/components/AuthProvider";
@@ -30,6 +33,8 @@ import StarRating from "@/app/components/StarRating";
 import ProductReviews from "./ProductReviews";
 import { useToast } from "@/app/components/ToastProvider";
 
+
+const MAIN_PHOTO_SIZES = "(max-width: 1024px) 100vw, 550px";
 
 export default function ProductDetail({
   product,
@@ -79,7 +84,14 @@ export default function ProductDetail({
   const productSoldOut = (Number(product.inventory) || 0) <= 0;
 
   useEffect(() => {
-    images.slice(0, 4).forEach((src) => { const img = new window.Image(); img.src = src; });
+    images.slice(0, 4).forEach((src) => {
+      // The same resized files the main photo uses, not the full-size originals.
+      const { props } = getImageProps({ src, alt: "", fill: true, sizes: MAIN_PHOTO_SIZES });
+      const img = new window.Image();
+      img.sizes = props.sizes ?? "";
+      img.srcset = props.srcSet ?? "";
+      img.src = props.src;
+    });
   }, [images]);
 
   useEffect(() => {
@@ -213,7 +225,7 @@ export default function ProductDetail({
               src={activeImage}
               alt={`${product.name}${colorName ? ` — ${colorName}` : ""}`}
               fill
-              sizes="(max-width: 1024px) 100vw, 550px"
+              sizes={MAIN_PHOTO_SIZES}
               className="object-contain"
               priority={activeImageIndex === 0}
               onLoad={(event) => {
@@ -330,6 +342,7 @@ export default function ProductDetail({
             </>
           )}
         </div>
+        <TaxNote className="mt-2" />
 
         <p className="mt-6 max-w-md text-sm leading-relaxed text-stone">{product.description}</p>
 
@@ -470,6 +483,10 @@ export default function ProductDetail({
                 {d}
               </li>
             ))}
+            <li className="flex gap-2">
+              <span className="text-mango">—</span>
+              Country of origin: {getCountryOfOrigin(product)}
+            </li>
           </ul>
         </details>
 
@@ -505,6 +522,9 @@ export default function ProductDetail({
               </p>
               {returnsPolicy.policyText && (
                 <p className="mt-3 whitespace-pre-line text-stone">{returnsPolicy.policyText}</p>
+              )}
+              {(returnsPolicy.allowReturns || returnsPolicy.allowExchanges) && (
+                <p className="mt-3">{RETURN_SHIPPING_TEXT[returnsPolicy.returnShipping]}</p>
               )}
               {(returnsPolicy.allowReturns || returnsPolicy.allowExchanges) && (
                 <div className="mt-4 flex flex-wrap gap-2 text-[11px] uppercase tracking-[0.12em] text-stone">

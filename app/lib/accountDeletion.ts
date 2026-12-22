@@ -20,6 +20,8 @@ import type { ClientSession } from "mongodb";
 import {
   accountLockId,
   countOpenOrdersForCustomer,
+  ensureReferralIndexes,
+  eraseReferralData,
   OrderInProgressError,
   runExclusive,
   unlinkOrdersFromAccount,
@@ -231,6 +233,8 @@ export async function deleteAccountWithCode(user: AuthUser, code: string): Promi
   // the account still exists under the same lock). With transactions
   // (Atlas) the whole deletion is also all-or-nothing.
   try {
+    // Referral collections must exist before the deletion transaction.
+    await ensureReferralIndexes();
     await runExclusive(accountLockId(user.id, email), (session) => eraseAccount(user, session));
   } catch (error) {
     if (error instanceof OrderInProgressError) {
@@ -289,6 +293,9 @@ async function eraseAccount(user: AuthUser, session?: ClientSession): Promise<vo
   await database.collection("wishlistShares").deleteMany({ userId }, options);
   await database.collection("reviewVotes").deleteMany({ userId }, options);
   await database.collection("supportTickets").deleteMany({ userId }, options);
+  // Refer & Earn: code blocked, unused rewards removed, name / email
+  // removed from referral records.
+  await eraseReferralData(userId, email, formerId, session);
   await database.collection("stockAlerts").deleteMany({ email }, options);
   await database.collection("newsletterSubscribers").deleteMany({ email }, options);
   await database.collection("otpVerifications").deleteMany({ email }, options);

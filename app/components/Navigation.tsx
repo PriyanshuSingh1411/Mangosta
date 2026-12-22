@@ -16,6 +16,9 @@ const NAV_LINKS = [
   { label: "ABOUT", href: "/about" },
   { label: "WISHLIST", href: "/wishlist" },
   { label: "YOUR ORDERS", href: "/orders" },
+  // Desktop bar: only from 1280px (there is no room for a sixth link on
+  // smaller laptops); always in the phone / tablet menu and on Account.
+  { label: "REFER & EARN", href: "/refer", wideOnly: true },
   { label: "ACCOUNT", href: "/account" },
 ];
 
@@ -137,14 +140,16 @@ export default function Navigation() {
 
           {/* DESKTOP NAV */}
           <nav
-            className="hidden items-center gap-5 lg:flex xl:gap-10 2xl:gap-14"
+            className="hidden items-center gap-5 lg:flex xl:gap-7 2xl:gap-14"
             aria-label="Primary"
           >
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                className="group relative whitespace-nowrap py-3 text-[11px] font-medium tracking-[0.2em] text-bone-dim transition-colors duration-300 hover:text-bone"
+                className={`group relative whitespace-nowrap py-3 text-[11px] font-medium tracking-[0.2em] text-bone-dim transition-colors duration-300 hover:text-bone ${
+                  link.wideOnly ? "hidden xl:block" : ""
+                }`}
                 {...viewCursor}
               >
                 {link.label}
@@ -309,7 +314,7 @@ export default function Navigation() {
                 >
                   WAIT.
                   <br />
-                  YOU'RE REALLY LEAVING?
+                  YOU&apos;RE REALLY LEAVING?
                 </h2>
 
                 <p
@@ -348,7 +353,7 @@ export default function Navigation() {
                 </div>
 
                 <p className="mt-5 text-center font-mono text-[9px] tracking-[0.16em] text-stone">
-                  YOUR SESSION ENDS. YOUR STYLE DOESN'T.
+                  YOUR SESSION ENDS. YOUR STYLE DOESN&apos;T.
                 </p>
               </div>
             </motion.div>

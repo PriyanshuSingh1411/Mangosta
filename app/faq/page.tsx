@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import LegalPage, { LegalLink } from "@/app/components/legal/LegalPage";
 import BusinessContact from "@/app/components/legal/BusinessContact";
 import { getStoreConfig } from "@/app/lib/storeConfig";
+import { isGstEnabled } from "@/app/lib/gst";
 import { getCheckoutSettings, MAX_OPEN_UNPAID_ORDERS } from "@/app/lib/dataStore";
 import { formatPrice, MAX_PER_SIZE_PER_ORDER } from "@/app/data/productTypes";
-import { SUPPORT_WHATSAPP_DISPLAY } from "@/app/data/storeTypes";
+import { RETURN_SHIPPING_TEXT, SUPPORT_WHATSAPP_DISPLAY } from "@/app/data/storeTypes";
+import { REFUND_TIME_TEXT } from "@/app/data/refundDetails";
 import { jsonLdString } from "@/app/lib/jsonLd";
 
 export const metadata: Metadata = {
@@ -25,11 +27,12 @@ type Faq = {
 type FaqGroup = { id: string; title: string; items: Faq[] };
 
 export default async function FaqPage() {
-  const [business, returns, delivery, checkout] = await Promise.all([
+  const [business, returns, delivery, checkout, gstEnabled] = await Promise.all([
     getStoreConfig("businessDetails"),
     getStoreConfig("returnsPolicy"),
     getStoreConfig("delivery"),
     getCheckoutSettings(),
+    isGstEnabled(),
   ]);
 
   const deliveryDays =
@@ -72,6 +75,15 @@ export default async function FaqPage() {
           q: "Is there a limit on how much I can order?",
           a: `You can buy up to ${MAX_PER_SIZE_PER_ORDER} of each size of a product in one order, and have up to ${MAX_OPEN_UNPAID_ORDERS} unpaid orders being processed at a time.`,
         },
+        ...(gstEnabled
+          ? [
+              {
+                q: "Do prices include GST? How do I get an invoice?",
+                a: "Yes, all prices include GST, so there is no extra tax at checkout. Your GST invoice is on your order's page once the order has shipped. We don't add a company's GSTIN to invoices at the moment.",
+                link: { href: "/orders", label: "Your orders" },
+              },
+            ]
+          : []),
         {
           q: "How do coupons work?",
           a: "Enter the code at checkout. One coupon or reward can be used per order, and each one has its own rules (for example a minimum order value or first orders only), which are shown when you apply it.",
@@ -115,11 +127,19 @@ export default async function FaqPage() {
               a: "Open the delivered order on your Orders page, choose the items and tell us why. You can follow the request, and any notes from us about the next steps, on the same page.",
               link: { href: "/orders", label: "Your orders" },
             },
+            {
+              q: "Who pays for return shipping?",
+              a: RETURN_SHIPPING_TEXT[returns.returnShipping],
+            },
             ...(returns.allowReturns
               ? [
                   {
                     q: "How much will I get back?",
                     a: "What you actually paid for the returned items: their price minus their share of any coupon or reward discount used on the order. Shipping is refunded only when the whole order is returned. You can see the amount on your return request.",
+                  },
+                  {
+                    q: "When and how will I get my refund?",
+                    a: `Within ${REFUND_TIME_TEXT} of us receiving the returned item. If you paid online, it goes back to your original payment method. If you paid cash on delivery, we send it to the UPI ID or bank account you give when you request the return.`,
                   },
                 ]
               : []),
@@ -175,7 +195,7 @@ export default async function FaqPage() {
         },
         {
           q: "How do I delete my account?",
-          a: "Go to your Account page and use 'Delete account' at the bottom. We email you a code to confirm. Records of past orders and returns are kept as the law requires, but they no longer belong to an account.",
+          a: "Go to your Account page and use 'Delete account' at the bottom. We email you a code to confirm. Any referral rewards you haven't used are lost. Records of past orders and returns are kept as the law requires, but they no longer belong to an account.",
           link: { href: "/account", label: "Your account" },
         },
         {

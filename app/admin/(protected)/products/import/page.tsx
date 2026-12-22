@@ -173,7 +173,8 @@ export default function ProductImportPage() {
             <p>
               productId, name, slug, price, discount,
               category, description, details, compareAtPrice,
-              dropLabel, isNew
+              dropLabel, isNew, countryOfOrigin,
+              hsnCode, gstRate
             </p>
           </div>
 

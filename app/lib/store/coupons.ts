@@ -5,6 +5,13 @@ import { COUPONS_PATH, getDb, isMigrated, markMigrated, omitMongoId, readJson } 
 import type { NewOrderInput } from "./orders";
 import { calculateCheckoutRewardDiscount, getCheckoutSettings } from "./checkout";
 import type { CheckoutReward } from "./checkout";
+import {
+  checkReferralCoupon,
+  isReferralCouponMarker,
+  redeemReferralCoupon,
+  ReferralCouponError,
+  releaseReferralCoupon,
+} from "./referrals";
 
 // Coupons: admin coupons, their rules (per customer, first order, limits)
 // and using / releasing them for orders.
@@ -502,6 +509,40 @@ export async function validateCoupon(
   );
 
   if (!coupon) {
+    // Not an admin coupon: maybe a friend's referral code or the
+    // customer's own referral reward (Refer & Earn).
+    const referral = await checkReferralCoupon(
+      normalizedCode,
+      subtotal,
+      customer
+    ).catch((error) => {
+      if (error instanceof ReferralCouponError) {
+        throw new CouponError(error.message);
+      }
+      throw error;
+    });
+
+    if (referral) {
+      return {
+        coupon: {
+          id: `referral-${referral.code}`,
+          code: referral.code,
+          enabled: true,
+          discountType: "fixed",
+          discountValue: referral.discountValue,
+          minOrderValue: referral.minOrderValue,
+          maxDiscount: 0,
+          startsAt: "",
+          expiresAt: referral.expiresAt,
+          usageLimit: 0,
+          usageCount: 0,
+          perCustomerLimit: 1,
+          firstOrderOnly: referral.kind === "friend",
+        },
+        discount: referral.discount,
+      };
+    }
+
     throw new CouponError(
       "Invalid coupon code."
     );
@@ -704,6 +745,28 @@ export async function redeemCoupon(
     ));
 
   if (!document) {
+    // Refer & Earn codes: re-checked inside the same transaction; a
+    // reward coupon is marked used here (exactly once).
+    let referralMarker: string | null;
+    try {
+      referralMarker = await redeemReferralCoupon(
+        normalizedCode,
+        subtotal,
+        expectedDiscount,
+        customer,
+        session
+      );
+    } catch (error) {
+      if (error instanceof ReferralCouponError) {
+        throw new CouponUnavailableError(error.message);
+      }
+      throw error;
+    }
+
+    if (referralMarker !== null) {
+      return referralMarker;
+    }
+
     throw new CouponUnavailableError(
       "This coupon is no longer available."
     );
@@ -770,6 +833,11 @@ export async function redeemCoupon(
 export async function releaseCoupon(
   couponDocumentId: string
 ): Promise<void> {
+  if (isReferralCouponMarker(couponDocumentId)) {
+    await releaseReferralCoupon(couponDocumentId);
+    return;
+  }
+
   try {
     const db = await getDb();
     await db

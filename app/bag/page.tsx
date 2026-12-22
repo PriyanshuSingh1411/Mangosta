@@ -1,5 +1,6 @@
 "use client";
 
+import TaxNote from "@/app/components/TaxNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -261,7 +262,7 @@ export default function BagPage() {
 
                 <div className="my-6 border-t border-line" />
 
-                <div className="mb-8 flex items-center justify-between">
+                <div className="flex items-center justify-between">
                   <span className="label-technical">
                     TOTAL
                   </span>
@@ -270,6 +271,8 @@ export default function BagPage() {
                     {formatPrice(currentSubtotal)}
                   </span>
                 </div>
+                <TaxNote className="mt-2 text-right" />
+                <div className="mb-8" />
 
                 <Link
                   href="/checkout"

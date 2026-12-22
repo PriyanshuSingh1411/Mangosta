@@ -24,7 +24,7 @@ export async function GET() {
   return NextResponse.json({ requests, policy }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** POST /api/returns { orderId, type, reason, note, items[] } */
+/** POST /api/returns { orderId, type, reason, note, refundTo?, items[] } */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       type: body?.type === "exchange" ? "exchange" : "return",
       reason: String(body?.reason ?? ""),
       note: String(body?.note ?? ""),
+      refundTo: body?.refundTo,
       items: (Array.isArray(body?.items) ? body.items : []).map((item: Record<string, unknown>) => ({
         lineId: String(item?.lineId ?? ""),
         quantity: Number(item?.quantity),
