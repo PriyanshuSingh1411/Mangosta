@@ -5,6 +5,7 @@ import Footer from "@/app/components/Footer";
 
 export const metadata: Metadata = {
   title: "About",
+  alternates: { canonical: "/about" },
   description: "Learn about Mangosta and the ideas behind the brand.",
 };
 

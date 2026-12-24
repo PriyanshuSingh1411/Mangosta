@@ -1,4 +1,5 @@
 import "server-only";
+import { remember } from "@/app/lib/shortCache";
 import { getProducts as readStoredProducts } from "@/app/lib/dataStore";
 import { toPublicProduct } from "./productTypes";
 
@@ -13,7 +14,7 @@ export type { ProductCategory, ProductColor, Product } from "./productTypes";
 export { formatPrice, slugify } from "./productTypes";
 
 async function readProductsFromStore() {
-  return (await readStoredProducts()).map(toPublicProduct);
+  return remember("products", async () => (await readStoredProducts()).map(toPublicProduct));
 }
 
 export async function getAllProducts() {

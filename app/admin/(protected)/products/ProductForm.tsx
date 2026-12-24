@@ -22,6 +22,11 @@ import {
 
 type PickerProduct = Pick<Product, "id" | "name" | "category" | "images">;
 
+/** A saved list, or an empty one if it is missing in the database. */
+function listOf<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
 /** Size list as typed in the form ("XS, S, M"); ONE SIZE when empty. */
 function parseSizes(value: string): string[] {
   const sizes = value
@@ -157,9 +162,9 @@ function productToForm(product?: Product): FormState {
         ? String(product.discountPercent)
         : "",
     description: product.description,
-    details: product.details.join("\n"),
+    details: listOf(product.details).join("\n"),
     colors:
-      product.colors.length > 0
+      listOf(product.colors).length > 0
         ? product.colors
         : [
             {
@@ -167,13 +172,13 @@ function productToForm(product?: Product): FormState {
               hex: "#0a0a0a",
             },
           ],
-    sizes: product.sizes.join(", "),
-    images: product.images.join("\n"),
+    sizes: listOf(product.sizes).join(", "),
+    images: listOf(product.images).join("\n"),
     dropLabel: product.dropLabel || "",
     isNew: Boolean(product.isNew),
     countryOfOrigin: getCountryOfOrigin(product),
     hsnCode: product.hsnCode ?? "",
-    gstRate: product.gstRate === undefined ? "" : String(product.gstRate),
+    gstRate: product.gstRate == null ? "" : String(product.gstRate),
     inventory: String(product.inventory),
     trackVariants: hasVariantStock(product),
     variantStock: Object.fromEntries(

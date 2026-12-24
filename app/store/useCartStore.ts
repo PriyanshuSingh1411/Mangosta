@@ -80,7 +80,8 @@ interface CartState {
   setSearchQuery: (query: string) => void;
   clearSearchQuery: () => void;
   subtotal: () => number;
-  syncProducts: () => Promise<void>;
+  /** Updates the bag's products; `fresh` = straight from the database. */
+  syncProducts: (fresh?: boolean) => Promise<void>;
   itemCount: () => number;
   clearCart: () => void;
   /** Empties the bag after an order is placed — not a customer "remove". */
@@ -308,9 +309,9 @@ updateQuantity: (lineId, quantity) => {
         );
       },
 
-      syncProducts: async () => {
+      syncProducts: async (fresh = false) => {
         try {
-          const response = await fetch("/api/products", {
+          const response = await fetch(fresh ? "/api/products?fresh=1" : "/api/products", {
             cache: "no-store",
           });
 

@@ -47,10 +47,9 @@ export const metadata: Metadata = {
     title: "MANGOSTA — Premium Streetwear for the Next Generation",
     description:
       "Mangosta is a premium contemporary fashion brand built for the generation that refuses to blend in.",
-    url: SITE_URL,
     siteName: "MANGOSTA",
     images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Mangosta" }],
-    locale: "en_US",
+    locale: "en_IN",
     type: "website",
   },
   twitter: {
@@ -60,6 +59,8 @@ export const metadata: Metadata = {
       "Mangosta is a premium contemporary fashion brand built for the generation that refuses to blend in.",
     images: ["/icon-512.png"],
   },
+  // Google Search Console's "HTML tag" code (Vercel → Environment Variables).
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined },
   robots: {
     index: true,
     follow: true,

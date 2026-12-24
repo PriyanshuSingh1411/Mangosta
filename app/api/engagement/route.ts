@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/app/lib/auth/session";
 import { trackEngagementEvent } from "@/app/lib/userEngagement";
 import { cleanBrowserEvent } from "@/app/lib/engagementSchema";
 import { consumeRateLimits, getClientIp } from "@/app/lib/rateLimit";
-import { getProducts } from "@/app/lib/dataStore";
+import { getAllProducts } from "@/app/data/products";
 
 /**
  * POST /api/engagement — analytics events from the browser.
@@ -27,16 +27,9 @@ function sessionIdFromCookie(request: NextRequest): string | null {
   return UUID.test(value) ? value.toLowerCase() : null;
 }
 
-// Product ids, refreshed at most once a minute (product events must name
-// a real product).
-let productIds: { at: number; ids: Set<string> } | null = null;
-
+// Product events must name a real product.
 async function isKnownProduct(id: string): Promise<boolean> {
-  if (!productIds || Date.now() - productIds.at > 60_000) {
-    const products = await getProducts();
-    productIds = { at: Date.now(), ids: new Set(products.map((product) => product.id)) };
-  }
-  return productIds.ids.has(id);
+  return (await getAllProducts()).some((product) => product.id === id);
 }
 
 export async function POST(request: NextRequest) {
@@ -57,9 +50,9 @@ export async function POST(request: NextRequest) {
     // The network limit is the hard cap (a script can always start new
     // sessions); the session limit stops one browser from flooding.
     const rate = await consumeRateLimits([
-      { key: `engagement:ip:${getClientIp(request)}`, limit: NETWORK_LIMIT, windowMs: TEN_MINUTES },
+      { key: `engagement:ip:${getClientIp(request)}`, limit: NETWORK_LIMIT, windowMs: TEN_MINUTES, batch: 10 },
       ...(existingSession
-        ? [{ key: `engagement:session:${existingSession}`, limit: SESSION_LIMIT, windowMs: TEN_MINUTES }]
+        ? [{ key: `engagement:session:${existingSession}`, limit: SESSION_LIMIT, windowMs: TEN_MINUTES, batch: 10 }]
         : []),
     ]);
 

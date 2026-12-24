@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
+import { getAllProducts } from "@/app/data/products";
 import { getProducts } from "@/app/lib/dataStore";
 import { toPublicProduct } from "@/app/data/productTypes";
 
 /**
  * GET /api/products
  *
- * Returns all products with server-validated prices.
- * Cache is explicitly disabled to ensure prices are always current.
+ * Returns all products with server-validated prices, at most 10 seconds old.
+ * Checkout asks for ?fresh=1, which always reads the database. (Placing an
+ * order never uses this list: it checks price and stock itself.)
  *
  * Response includes:
  * - All product data (name, description, images, etc.)
@@ -14,12 +16,13 @@ import { toPublicProduct } from "@/app/data/productTypes";
  * - Discount percentages and compareAtPrices
  * - Stock levels capped at PUBLIC_STOCK_CAP (exact stock stays private)
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const products = await getProducts();
+    const fresh = new URL(request.url).searchParams.has("fresh");
+    const products = fresh ? (await getProducts()).map(toPublicProduct) : await getAllProducts();
 
     // Validate all product data before returning
-    const validatedProducts = products.map(toPublicProduct).map(product => ({
+    const validatedProducts = products.map(product => ({
       ...product,
       // Ensure numeric fields are properly typed
       price: Math.max(0, Number(product.price) || 0),

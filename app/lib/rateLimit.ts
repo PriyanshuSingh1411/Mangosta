@@ -33,6 +33,13 @@ export interface RateLimitRule {
    * start at midnight in India instead of midnight UTC. Default 0.
    */
   offsetMs?: number;
+  /**
+   * Save the count only once per this many requests (default: every one).
+   * Saves database work where the limit needn't be exact: each server can
+   * let up to batch - 1 uncounted requests through. Only for harmless
+   * things like analytics, never for sign-in codes or passwords.
+   */
+  batch?: number;
 }
 
 /** For daily limits: windows start at 00:00 India time (UTC+5:30). */
@@ -43,6 +50,11 @@ export interface RateLimitResult {
   /** Seconds until the blocking window ends (0 when allowed). */
   retryAfterSeconds: number;
 }
+
+// Requests counted here but not saved yet (rules with `batch`).
+type LocalCount = { saved: number; unsaved: number; windowEnd: number };
+const localCounts = new Map<string, LocalCount>();
+const MAX_LOCAL_COUNTS = 20_000;
 
 let indexReady: Promise<void> | null = null;
 
@@ -83,7 +95,6 @@ function hashKey(key: string): string {
 }
 
 async function countRequest(rule: RateLimitRule): Promise<RateLimitResult> {
-  const collection = await getCollection();
   const now = Date.now();
   const offset = rule.offsetMs ?? 0;
   const windowStart =
@@ -91,11 +102,34 @@ async function countRequest(rule: RateLimitRule): Promise<RateLimitResult> {
   const windowEnd = windowStart + rule.windowMs;
   const id = `${hashKey(rule.key)}:${rule.windowMs}:${windowStart}`;
 
+  const result = (count: number): RateLimitResult => {
+    const allowed = count <= rule.limit;
+    return {
+      allowed,
+      retryAfterSeconds: allowed ? 0 : Math.max(1, Math.ceil((windowEnd - now) / 1000)),
+    };
+  };
+
+  let amount = 1;
+  if (rule.batch && rule.batch > 1) {
+    if (localCounts.size >= MAX_LOCAL_COUNTS) {
+      for (const [key, item] of localCounts) if (item.windowEnd <= now) localCounts.delete(key);
+      if (localCounts.size >= MAX_LOCAL_COUNTS) localCounts.clear();
+    }
+    const local = localCounts.get(id) ?? { saved: 0, unsaved: 0, windowEnd };
+    localCounts.set(id, local);
+    local.unsaved += 1;
+    if (local.unsaved < rule.batch) return result(local.saved + local.unsaved);
+    amount = local.unsaved;
+    local.unsaved = 0;
+  }
+
+  const collection = await getCollection();
   const increment = () =>
     collection.findOneAndUpdate(
       { _id: id },
       {
-        $inc: { count: 1 },
+        $inc: { count: amount },
         $setOnInsert: { expiresAt: new Date(windowEnd) },
       },
       { upsert: true, returnDocument: "after" }
@@ -112,15 +146,10 @@ async function countRequest(rule: RateLimitRule): Promise<RateLimitResult> {
     record = await increment();
   }
 
-  const count = Number(record?.count ?? 1);
-  const allowed = count <= rule.limit;
-
-  return {
-    allowed,
-    retryAfterSeconds: allowed
-      ? 0
-      : Math.max(1, Math.ceil((windowEnd - now) / 1000)),
-  };
+  const count = Number(record?.count ?? amount);
+  const local = localCounts.get(id);
+  if (local) local.saved = Math.max(local.saved, count);
+  return result(count);
 }
 
 /**

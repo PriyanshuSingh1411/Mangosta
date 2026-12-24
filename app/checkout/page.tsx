@@ -192,7 +192,7 @@ export default function CheckoutPage() {
   });
 
   useEffect(() => {
-    void useCartStore.getState().syncProducts();
+    void useCartStore.getState().syncProducts(true);
   }, []);
 
   const currentSubtotal = subtotal();

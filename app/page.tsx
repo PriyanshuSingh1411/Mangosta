@@ -1,3 +1,5 @@
+import { remember } from "@/app/lib/shortCache";
+import type { Metadata } from "next";
 import Navigation from "./components/Navigation";
 import LoadingScreen from "./components/LoadingScreen";
 import Hero from "./components/Hero";
@@ -6,13 +8,49 @@ import TrendingSection from "./components/TrendingSection";
 import Footer from "./components/Footer";
 import PersonalizedHome from "./components/PersonalizedHome";
 import { getAllProducts } from "./data/products";
+import { jsonLdString } from "./lib/jsonLd";
+import { getSiteUrl } from "./lib/siteUrl";
 import { getSettings } from "./lib/dataStore";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: { absolute: "MANGOSTA — Premium Streetwear Clothing Online in India" },
+  description:
+    "Shop MANGOSTA, an Indian streetwear brand: oversized tees, hoodies, cargos, track pants and jackets. Order online at mangosta.in.",
+  alternates: { canonical: "/" },
+};
+
+/** Tells search engines the brand's name, address, logo and Instagram. */
+function brandJsonLd() {
+  const url = getSiteUrl();
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${url}/#website`,
+        name: "MANGOSTA",
+        alternateName: ["Mangosta Clothing", "mangosta.in"],
+        url: `${url}/`,
+      },
+      {
+        "@type": "OnlineStore",
+        "@id": `${url}/#store`,
+        name: "MANGOSTA",
+        alternateName: "Mangosta Clothing",
+        description: "Indian streetwear clothing brand.",
+        url: `${url}/`,
+        logo: `${url}/icon-512.png`,
+        sameAs: ["https://www.instagram.com/mangosta_clothing"],
+      },
+    ],
+  };
+}
+
 export default async function Home() {
   const products = await getAllProducts();
-  const settings = await getSettings();
+  const settings = await remember("settings", getSettings);
 
   // Admin → On the Rail → "Show on phones" OFF:
   //   phones (< 768px)       → Hero carousel only (shown even if the
@@ -38,6 +76,7 @@ export default async function Home() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(brandJsonLd()) }} />
       <LoadingScreen />
       <Navigation />
 

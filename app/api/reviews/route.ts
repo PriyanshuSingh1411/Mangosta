@@ -1,3 +1,5 @@
+import { remember } from "@/app/lib/shortCache";
+import { getAllProducts } from "@/app/data/products";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/app/lib/auth/session";
 import { getProduct } from "@/app/lib/dataStore";
@@ -19,7 +21,13 @@ export async function GET(req: NextRequest) {
   }
 
   const user = await getCurrentUser().catch(() => null);
-  const reviews = await getPublicReviews(productId, user?.id ?? null);
+  const reviews = user
+    ? await getPublicReviews(productId, user.id)
+    : // Visitors all see the same list. (Real products only, so made-up ids
+      // don't fill the memory.)
+      (await getAllProducts()).some((product) => product.id === productId)
+      ? await remember(`public-reviews:${productId}`, () => getPublicReviews(productId, null))
+      : [];
 
   return NextResponse.json(
     {

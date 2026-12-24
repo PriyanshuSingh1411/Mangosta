@@ -1,3 +1,4 @@
+import { remember } from "@/app/lib/shortCache";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -47,6 +48,7 @@ export async function generateMetadata({
   return {
     title: product.name,
     description: product.description,
+    alternates: { canonical: `/product/${product.slug}` },
     openGraph: {
       title: `${product.name} — MANGOSTA`,
       description: product.description,
@@ -79,9 +81,9 @@ export default async function ProductPage({
     .slice(0, 4);
 
   const reviewSummary = summarizeReviews(
-    await getPublishedReviews(product.id).catch(() => [])
+    await remember(`reviews:${product.id}`, () => getPublishedReviews(product.id)).catch(() => [])
   );
-  const returnsPolicy = await getStoreConfig("returnsPolicy");
+  const returnsPolicy = await remember("config:returnsPolicy", () => getStoreConfig("returnsPolicy"));
 
   // Google needs full addresses for the photos.
   const colourPhoto = getLineImage(product, product.colors[0]?.name);

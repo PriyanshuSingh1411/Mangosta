@@ -1,3 +1,4 @@
+import { remember } from "@/app/lib/shortCache";
 import { NextResponse } from "next/server";
 import { getSettings, type SiteSettings } from "@/app/lib/dataStore";
 
@@ -34,7 +35,7 @@ const PUBLIC_KEYS = [
 
 export async function GET() {
   try {
-    const settings = await getSettings();
+    const settings = await remember("settings", getSettings);
 
     const publicSettings = Object.fromEntries(
       PUBLIC_KEYS.map((key) => [key, settings[key]])

@@ -1,3 +1,4 @@
+import { remember } from "@/app/lib/shortCache";
 import type { Metadata } from "next";
 import Navigation from "@/app/components/Navigation";
 import Footer from "@/app/components/Footer";
@@ -7,6 +8,7 @@ import { getReviewSummaries } from "@/app/lib/reviews";
 
 export const metadata: Metadata = {
   title: "Shop",
+  alternates: { canonical: "/shop" },
   description: "Shop the full Mangosta collection — hoodies, tees, cargos, and outerwear.",
 };
 
@@ -38,7 +40,7 @@ export default async function ShopPage({
 
   const [products, ratings] = await Promise.all([
     getAllProducts(),
-    getReviewSummaries().catch(() => ({})),
+    remember("review-summaries", getReviewSummaries).catch(() => ({})),
   ]);
 
   return (
